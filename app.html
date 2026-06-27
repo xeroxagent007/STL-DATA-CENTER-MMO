@@ -311,6 +311,74 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
 .kv{display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px solid var(--line)}
 .kv b{color:var(--white);font-weight:600}
 .kv span{color:var(--silver)}
+
+/* ---------- token contract address (CA) ---------- */
+.ca{display:inline-flex;align-items:center;gap:9px;margin:18px auto 0;max-width:100%;cursor:pointer;
+  background:linear-gradient(180deg,#15171b,#0c0d10);border:1px solid var(--line2);border-radius:11px;
+  padding:9px 13px;box-shadow:var(--sh-1);transition:.16s}
+.ca:hover{border-color:rgba(255,255,255,.4);transform:translateY(-1px)}
+.ca .caLabel{font-size:10px;letter-spacing:1.5px;color:var(--white);background:#23262c;border-radius:6px;padding:3px 7px;font-weight:700;flex-shrink:0}
+.ca .caAddr{font-size:11px;color:var(--soft);font-family:ui-monospace,Menlo,Consolas,monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.ca .caCopy{font-size:10px;letter-spacing:1px;color:var(--silver);flex-shrink:0}
+.caChip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;color:var(--silver);
+  border:1px solid var(--line);border-radius:7px;padding:3px 8px;background:#0c0d10;transition:.15s}
+.caChip:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+.caChip b{color:var(--white);font-family:ui-monospace,Consolas,monospace;font-weight:600}
+
+/* ---------- [RESPONSIVE / MOBILE] ---------- */
+@media (max-width:880px){
+  body{overflow:auto}
+  #app{height:auto;min-height:100dvh;grid-template-rows:auto 1fr auto}
+  .topbar{flex-wrap:wrap;gap:9px;padding:9px 12px}
+  .brand{min-width:0;flex:1} .brand b{font-size:13px} .brand span{font-size:8px;letter-spacing:2px}
+  .controls{min-width:0;flex-wrap:wrap;gap:6px}
+  .ic{width:40px;height:38px;font-size:15px}            /* bigger touch targets, always visible */
+  .hudbar{order:5;width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;
+    padding-bottom:3px;-webkit-overflow-scrolling:touch}
+  .pill{min-width:88px;flex-shrink:0}
+  .main{grid-template-columns:1fr;height:auto;overflow:visible;padding:11px;gap:11px}
+  .col{overflow:visible;min-height:0}
+  .scene{height:42vw;min-height:200px;max-height:320px;flex:none}
+  .card.grow{flex:none}
+  .card.grow .body{max-height:60vh}
+  .ticker{height:auto} .feed{max-height:150px}
+  .tabs{position:sticky;top:0;z-index:4}
+  .tabbtn{flex:1;text-align:center;padding:9px 6px;font-size:11px}
+  .statusbar{flex-wrap:wrap;gap:6px;font-size:10px}
+  /* overlay / network hub */
+  .overlay{padding:8px}
+  .ovInner{height:calc(100dvh - 16px);border-radius:14px}
+  .ovHead{padding:12px 14px;gap:10px}
+  .ovTitle{font-size:13px;letter-spacing:2px;width:100%}
+  .ovTab{padding:8px 10px;font-size:11px}
+  .ovClose{padding:8px 12px}
+  .ovBody{padding:14px}
+  .gallery{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .council{grid-template-columns:1fr}
+  /* leaderboard rows stack cleanly */
+  .lbRow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+  .lbRank{width:30px;font-size:17px}
+  .lbThumb{width:60px;height:38px}
+  .lbRow>div:nth-child(3){flex:1;min-width:120px}
+  .lbStats{width:100%;justify-content:space-between;border-top:1px solid var(--line);padding-top:7px;text-align:left}
+  .lbStats div b{font-size:14px}
+  /* intro briefing */
+  .introCard{flex-direction:column;text-align:center;gap:14px;padding:18px}
+  .introPortrait{width:150px;height:180px}
+  .introText h2{font-size:26px}
+  /* dialog */
+  .dialog{max-height:92dvh;overflow:auto}
+  .dlgBanner.show{height:130px}
+  .ca .caAddr{max-width:150px}
+  #menu h1{font-size:46px}
+}
+@media (max-width:480px){
+  .pill{min-width:80px;padding:6px 10px} .pill .val{font-size:14px}
+  .menubtns{max-width:100%}
+  .ca{flex-wrap:wrap;justify-content:center}
+  .ca .caAddr{max-width:200px}
+}
 </style>
 </head>
 <body>
@@ -331,7 +399,12 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
       <button class="mbtn hidden" id="continueBtn" onclick="Game.loadGame()">↺ Continue</button>
     </div>
     <input id="seedInput" type="hidden" value="" />
-    <div class="foot">S.T.L MMO · SOL · TERRA · LUNA · v2.1</div>
+    <div class="ca" onclick="copyCA()" title="Click to copy contract address">
+      <span class="caLabel">$STL CA</span>
+      <span class="caAddr" id="caAddrMenu">C8aHA1FBxTCb9S4QTgmYJWD9tnBzZ7xMcvB9KwoGpump</span>
+      <span class="caCopy" id="caCopyMenu">⧉ copy</span>
+    </div>
+    <div class="foot">S.T.L MMO · SOL · TERRA · LUNA · v2.2</div>
   </div>
 </div>
 
@@ -416,6 +489,7 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
   <div class="statusbar">
     <span id="statusMain">SYSTEMS NOMINAL</span>
     <span style="margin-left:auto" id="statusObj"></span>
+    <span class="caChip" onclick="copyCA()" title="Copy $STL contract address">$STL <b id="caChipAddr">C8aH…pump</b> ⧉</span>
   </div>
 </div>
 
@@ -731,6 +805,16 @@ const Scene=(()=>{
    src/ui — rendering helpers
    ============================================================ */
 function $(id){return document.getElementById(id);}
+/* token contract address ($STL) */
+const TOKEN_CA="C8aHA1FBxTCb9S4QTgmYJWD9tnBzZ7xMcvB9KwoGpump";
+function copyCA(){
+  const done=()=>{ const a=$('caCopyMenu'); if(a){a.textContent='✓ copied!';setTimeout(()=>a.textContent='⧉ copy',1600);}
+    const c=$('caChipAddr'); if(c){const o=c.textContent;c.textContent='copied!';setTimeout(()=>c.textContent=o,1600);} };
+  try{ navigator.clipboard.writeText(TOKEN_CA).then(done,()=>fallbackCopy()); }
+  catch(e){ fallbackCopy(); }
+  function fallbackCopy(){ const t=document.createElement('textarea'); t.value=TOKEN_CA;
+    document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(_){} document.body.removeChild(t); done(); }
+}
 function bgFrom(el,key){ const im=new Image(); im.onload=()=>el.style.backgroundImage=`url(assets/ui/${key}.png)`; im.onerror=()=>el.style.background='radial-gradient(circle at 50% 40%,#1a1d22,#050506)'; im.src=`assets/ui/${key}.png`; }
 function fmt(n){ n=Math.round(n);
   if(Math.abs(n)>=1e6) return (n/1e6).toFixed(2)+"M";
@@ -1301,22 +1385,38 @@ const Audio2=(()=>{ let ac=null,on=true,amb=null,ambOn=false,muted=false;
     v.gain.value=0; o.connect(v); v.connect(a.destination); const t=a.currentTime;
     v.gain.linearRampToValueAtTime(g||0.04,t+0.01); v.gain.exponentialRampToValueAtTime(0.0001,t+(d||0.12));
     o.start(t); o.stop(t+(d||0.12)+0.02); }
-  // continuous datacenter ambience: two detuned low drones + filtered noise hum
+  // Generative ambient music: low drone (felt) + audible mid pad chord + slow bell arpeggio.
+  let ambTimer=null;
   function startAmbient(){ if(ambOn||!on)return; const a=ctx(); if(!a)return; ambOn=true;
     const master=a.createGain(); master.gain.value=0; master.connect(a.destination);
-    const o1=a.createOscillator(); o1.type='sine'; o1.frequency.value=55;
-    const o2=a.createOscillator(); o2.type='sine'; o2.frequency.value=55.6;
-    const og=a.createGain(); og.gain.value=0.05; o1.connect(og); o2.connect(og); og.connect(master);
-    // airy hum via filtered noise
+    // sub drone (root + fifth) — felt more than heard
+    const o1=a.createOscillator(); o1.type='sine'; o1.frequency.value=55;       // A1
+    const o2=a.createOscillator(); o2.type='sine'; o2.frequency.value=82.41;     // E2
+    const dg=a.createGain(); dg.gain.value=0.07; o1.connect(dg); o2.connect(dg); dg.connect(master);
+    // MID PAD chord (A minor) — audible on phone/laptop speakers
+    const pad=a.createGain(); pad.gain.value=0.05; pad.connect(master);
+    const padF=[220,261.63,329.63]; // A3 C4 E4
+    const padOscs=padF.map(f=>{const o=a.createOscillator();o.type='triangle';o.frequency.value=f;o.connect(pad);o.start();return o;});
+    // slow swell so the pad breathes
+    const lfo=a.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.05;
+    const lfoG=a.createGain(); lfoG.gain.value=0.03; lfo.connect(lfoG); lfoG.connect(pad.gain); lfo.start();
+    // soft air via filtered noise
     const buf=a.createBuffer(1,a.sampleRate*2,a.sampleRate); const dch=buf.getChannelData(0);
     for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*0.5;
     const noise=a.createBufferSource(); noise.buffer=buf; noise.loop=true;
-    const bp=a.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=320; bp.Q.value=0.7;
-    const ng=a.createGain(); ng.gain.value=0.012; noise.connect(bp); bp.connect(ng); ng.connect(master);
+    const bp=a.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600; bp.Q.value=0.6;
+    const ng=a.createGain(); ng.gain.value=0.01; noise.connect(bp); bp.connect(ng); ng.connect(master);
     o1.start(); o2.start(); noise.start();
-    master.gain.linearRampToValueAtTime(0.5,a.currentTime+2.5);
-    amb={master,nodes:[o1,o2,noise]}; }
-  function setAmbient(v){ muted=!v; const a=ctx(); if(amb&&a) amb.master.gain.setTargetAtTime(v?0.5:0.0001,a.currentTime,0.4); }
+    master.gain.linearRampToValueAtTime(0.55,a.currentTime+3);
+    // gentle bell arpeggio over the pad — the melodic layer
+    const mel=[440,523.25,659.25,587.33,523.25,659.25,783.99,659.25]; let mi=0;
+    ambTimer=setInterval(()=>{ if(muted||!ambOn)return; const a2=ctx(); if(!a2)return; const t2=a2.currentTime;
+      const o=a2.createOscillator(),g=a2.createGain(); o.type='sine'; o.frequency.value=mel[mi%mel.length]; mi++;
+      g.gain.value=0; o.connect(g); g.connect(master);
+      g.gain.linearRampToValueAtTime(0.06,t2+0.06); g.gain.exponentialRampToValueAtTime(0.0001,t2+2.4);
+      o.start(t2); o.stop(t2+2.5); }, 2600);
+    amb={master}; }
+  function setAmbient(v){ muted=!v; const a=ctx(); if(amb&&a) amb.master.gain.setTargetAtTime(v?0.55:0.0001,a.currentTime,0.4); }
   return {click:()=>blip(420,0.06,0.025,'square'), good:()=>{blip(540,0.1,0.04);setTimeout(()=>blip(720,0.12,0.04),90);},
     warn:()=>blip(180,0.25,0.05,'triangle'), buy:()=>blip(330,0.08,0.03,'sine'),
     alarm:()=>{blip(160,0.4,0.06,'triangle');setTimeout(()=>blip(120,0.5,0.06,'triangle'),260);},
