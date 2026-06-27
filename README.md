@@ -1,8 +1,12 @@
-# S.T.L MMO — Servers · Trust · Legitimacy
+# S.T.L MMO — Sol · Terra · Luna
 
-A black-and-white luxury operations sim with an online-operator-network vibe. Run a frontier
-AI datacenter: sell compute for money, keep the public's **Trust** by going green, climb the
-live **S.T.L Network** leaderboard against rival operators — or get shut down by regulators.
+A black-and-white luxury operations sim themed on **Sol · Terra · Luna**, the frontier AI
+model family. Run the datacenters that serve it: sell compute for money, keep the public's
+**Trust** by going green, climb the live **S.T.L Network** leaderboard against rival
+operators — or get shut down by regulators.
+
+Plays entirely in the browser (single `app.html`, no backend), so a Vercel deploy serves
+unlimited concurrent players — each runs their own session against a simulated operator network.
 
 ## Run it
 Open **`app.html`** (or `index.html`) in any modern browser. No server, no build step.

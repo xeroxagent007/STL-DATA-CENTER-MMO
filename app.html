@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>S.T.L MMO — Servers · Trust · Legitimacy</title>
+<title>S.T.L MMO — Sol · Terra · Luna</title>
 <style>
 /* ============================================================
    OPENAI DATACENTER TYCOON — single-file prototype
@@ -322,8 +322,8 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
   <div class="inner">
     <div class="kicker">Frontier Compute · Online Operators Network</div>
     <h1 id="menuTitle"><span class="stl">S.T.L</span> <span class="mmo">MMO</span></h1>
-    <div class="tagline">Servers · Trust · Legitimacy</div>
-    <p class="sub">Run an AI datacenter. <b>Make money</b> selling compute, keep the public's <b>Trust</b> by going green, and out-rank rival operators on the live network — before regulators shut you down.</p>
+    <div class="tagline">☀ Sol &nbsp;·&nbsp; ⊕ Terra &nbsp;·&nbsp; ☾ Luna</div>
+    <p class="sub">Power the datacenters behind <b>Sol · Terra · Luna</b> — the frontier model family. <b>Make money</b> serving compute, keep the public's <b>Trust</b> by going green, and out-rank rival operators on the live network — before regulators pull the plug.</p>
     <div class="menubtns">
       <button class="start" onclick="Game.newGame()">▶ Play</button>
       <button class="mbtn" onclick="UI.openGuide()">📘 How to Play</button>
@@ -331,7 +331,7 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
       <button class="mbtn hidden" id="continueBtn" onclick="Game.loadGame()">↺ Continue</button>
     </div>
     <input id="seedInput" type="hidden" value="" />
-    <div class="foot">S.T.L MMO · SERVERS · TRUST · LEGITIMACY · v2.0</div>
+    <div class="foot">S.T.L MMO · SOL · TERRA · LUNA · v2.1</div>
   </div>
 </div>
 
@@ -357,7 +357,7 @@ button{font-family:var(--font);cursor:pointer;color:var(--soft)}
   <div class="topbar">
     <div class="brand">
       <div class="glyph"></div>
-      <div><b id="brandName">S.T.L MMO</b><span>SERVERS · TRUST · LEGITIMACY</span></div>
+      <div><b id="brandName">S.T.L MMO</b><span>SOL · TERRA · LUNA</span></div>
     </div>
     <div class="hudbar" id="hud"></div>
     <div class="controls">
@@ -651,12 +651,17 @@ const Scene=(()=>{
     ["datacenter-hall","hall-mega","hall-green","hall-hot"].forEach(loadImg);
     buildRacks();
   }
+  let cssW=0,cssH=0;
   function resize(){ dpr=Math.min(2,window.devicePixelRatio||1);
-    const r=cv.getBoundingClientRect(); W=cv.width=r.width*dpr; H=cv.height=r.height*dpr; }
+    const r=cv.getBoundingClientRect(); cssW=r.width; cssH=r.height;
+    W=cv.width=Math.max(1,Math.round(r.width*dpr)); H=cv.height=Math.max(1,Math.round(r.height*dpr)); }
+  function syncSize(){ const r=cv.getBoundingClientRect();
+    if(r.width>0 && (Math.abs(r.width-cssW)>1 || Math.abs(r.height-cssH)>1)) resize(); }
   function buildRacks(){ racks=[]; const n=Math.min(64, 14+(S?S.racks:2)*2);
     for(let i=0;i<n;i++) racks.push({ph:R()*6.28, blink:R()*6.28, fail:false}); }
   function draw(){
     if(!ctx) return; t+=0.016;
+    syncSize(); // self-heal: canvas was 0x0 while #app was hidden at boot
     ctx.clearRect(0,0,W,H);
     // base gradient floor
     const g=ctx.createLinearGradient(0,0,0,H);
@@ -719,7 +724,7 @@ const Scene=(()=>{
     requestAnimationFrame(draw);
   }
   function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-  return {init,draw,buildRacks};
+  return {init,draw,buildRacks,resize};
 })();
 
 /* ============================================================
@@ -1287,8 +1292,10 @@ function endGame(kind,title,body){
 /* ============================================================
    audio (tiny WebAudio blips, restrained)
    ============================================================ */
-const Audio2=(()=>{ let ac=null,on=true,amb=null,ambOn=false;
-  function ctx(){ if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){on=false;}} return ac; }
+const Audio2=(()=>{ let ac=null,on=true,amb=null,ambOn=false,muted=false;
+  function ctx(){ if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){on=false;}}
+    if(ac && ac.state==='suspended'){ ac.resume(); } return ac; }
+  function resume(){ ctx(); }
   function blip(f,d,g,type){ if(!on)return; const a=ctx(); if(!a)return;
     const o=a.createOscillator(),v=a.createGain(); o.type=type||'sine'; o.frequency.value=f;
     v.gain.value=0; o.connect(v); v.connect(a.destination); const t=a.currentTime;
@@ -1309,11 +1316,11 @@ const Audio2=(()=>{ let ac=null,on=true,amb=null,ambOn=false;
     o1.start(); o2.start(); noise.start();
     master.gain.linearRampToValueAtTime(0.5,a.currentTime+2.5);
     amb={master,nodes:[o1,o2,noise]}; }
-  function setAmbient(v){ if(amb) amb.master.gain.setTargetAtTime(v?0.5:0.0001,ctx().currentTime,0.4); }
+  function setAmbient(v){ muted=!v; const a=ctx(); if(amb&&a) amb.master.gain.setTargetAtTime(v?0.5:0.0001,a.currentTime,0.4); }
   return {click:()=>blip(420,0.06,0.025,'square'), good:()=>{blip(540,0.1,0.04);setTimeout(()=>blip(720,0.12,0.04),90);},
     warn:()=>blip(180,0.25,0.05,'triangle'), buy:()=>blip(330,0.08,0.03,'sine'),
     alarm:()=>{blip(160,0.4,0.06,'triangle');setTimeout(()=>blip(120,0.5,0.06,'triangle'),260);},
-    startAmbient, setAmbient, isOn:()=>ambOn}; })();
+    startAmbient, setAmbient, resume, isOn:()=>ambOn, isMuted:()=>muted}; })();
 
 /* ============================================================
    src/main.js — Game controller / public API
@@ -1337,15 +1344,18 @@ const Game={
   beginRun(){
     $('intro').classList.remove('show'); $('app').style.display='grid';
     $('feed').innerHTML='';
-    Scene.buildRacks();
+    Scene.resize(); Scene.buildRacks();
     feed("Facility powered on. Leased cluster online. Survive, scale, and stay legitimate.","good");
     feed("TIP: environmental giving is not charity — it keeps regulators off your back.","warn");
-    Audio2.startAmbient(); $('btnSound').classList.add('on');
+    Audio2.resume(); Audio2.startAmbient(); Audio2.setAmbient(true);
+    $('btnSound').classList.add('on'); $('btnSound').textContent='♪';
     renderHUD(); renderOps(); renderPanel();
     this.start();
   },
-  toggleSound(){ if(!Audio2.isOn()){ Audio2.startAmbient(); $('btnSound').classList.add('on'); return; }
-    const now=$('btnSound').classList.toggle('on'); Audio2.setAmbient(now); },
+  toggleSound(){ Audio2.resume(); Audio2.startAmbient();
+    const on=!$('btnSound').classList.contains('on');
+    $('btnSound').classList.toggle('on',on); Audio2.setAmbient(on);
+    $('btnSound').textContent=on?'♪':'♪̶'; Audio2.click(); },
   start(){ clearInterval(this.loop); this.loop=setInterval(()=>{ for(let i=0;i<S.speed;i++) tick(); }, CFG.tickMs); },
   togglePause(){ if(!S||S.over)return; S.paused=!S.paused; $('btnPause').textContent=S.paused?'▶':'⏸'; updateSceneState(); Audio2.click(); },
   setSpeed(n){ if(!S)return; S.speed=n; $('spd1').classList.toggle('on',n===1); $('spd3').classList.toggle('on',n===3); Audio2.click(); },
@@ -1399,9 +1409,9 @@ function checkContinue(){ const b=$('continueBtn'); if(b) b.classList.toggle('hi
 /* menu bg art (graceful) */
 (function initMenuArt(){
   const im=new Image();
-  im.onload=()=>{ $('menuBg').style.backgroundImage=`url(assets/ui/menu-hero.png)`; };
+  im.onload=()=>{ $('menuBg').style.backgroundImage=`url(assets/ui/menu-hero-stl.png)`; };
   im.onerror=()=>{ $('menuBg').style.background='radial-gradient(circle at 50% 40%,#1a1d22,#050506)'; };
-  im.src="assets/ui/menu-hero.png";
+  im.src="assets/ui/menu-hero-stl.png";
 })();
 
 /* ============================================================
@@ -1454,7 +1464,15 @@ const UI=(()=>{
       {k:'end-fragile',n:'Fragile Operator',d:'Survived but never grew. Acquired cheaply.'},
       {k:'end-extractive',n:'Extractive Collapse',d:'Got rich, ignored the world, got shut down.'},
     ];
-    return `<h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin-bottom:10px">YOUR FACILITY · scenes change live with your state</h3>
+    const models=[
+      {k:'scene-sol',n:'☀ SOL',d:'The flagship model. Highest demand, runs hottest — manage the heat.'},
+      {k:'scene-terra',n:'⊕ TERRA',d:'The grounded model. Efficient and green — the sustainable workload.'},
+      {k:'scene-luna',n:'☾ LUNA',d:'The night model. Quiet, cool, off-peak compute at lower cost.'},
+    ];
+    return `<h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin-bottom:10px">THE MODEL FAMILY · Sol · Terra · Luna</h3>
+      <div class="gallery">${models.map(s=>`<div class="gcard"><div class="gimg" style="background-image:url(assets/ui/${s.k}.png)"></div>
+        <div class="gcap"><h4>${s.n}</h4><p>${s.d}</p></div></div>`).join('')}</div>
+      <h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin:24px 0 10px">YOUR FACILITY · scenes change live with your state</h3>
       <div class="gallery">${scenes.map(s=>`<div class="gcard ${s.k===live&&S?'live':''}"><div class="gimg" style="background-image:url(assets/ui/${s.k}.png)"></div>
         <div class="gcap"><h4>${s.n} ${s.k===live&&S?'<span class="liveTag">● LIVE</span>':''}</h4><p>${s.d}</p></div></div>`).join('')}</div>
       <h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin:24px 0 10px">DESTINIES · how your story can end</h3>
@@ -1475,7 +1493,7 @@ const UI=(()=>{
     return `<div class="guide">
       <h3>🎯 The Goal</h3>
       <p>You run an AI datacenter. Sell computing power for <b>money</b>, but keep the public happy by going <b>green</b> — or regulators shut you down. Climb the <b>S.T.L Network</b> leaderboard to <b>#1</b>.</p>
-      <div class="gbox"><b>S.T.L</b> = <span class="pilltag">Servers</span> <span class="pilltag">Trust</span> <span class="pilltag">Legitimacy</span> — the three things you balance.</div>
+      <div class="gbox"><b>S.T.L</b> = <span class="pilltag">☀ Sol</span> <span class="pilltag">⊕ Terra</span> <span class="pilltag">☾ Luna</span> — the frontier model family you keep online. Serve all three without burning trust or the planet.</div>
       <h3>🕹️ How to Play</h3>
       <ul>
         <li>Use the <b>💰 Sell</b> tab to set your price and sign contracts for steady income.</li>
