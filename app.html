@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>S.T.L MMO — Servers · Trust · Legitimacy</title>
+<style>
+/* ============================================================
+   OPENAI DATACENTER TYCOON — single-file prototype
+   Sections: [THEME] [LAYOUT] [HUD] [PANELS] [SCENE] [MODAL] [MENU]
+   Black & white luxury operations sim. One restrained accent.
+   ============================================================ */
+
+/* ---------- [THEME] design tokens ---------- */
+:root{
+  --bg:#070708; --bg2:#0c0d0f;
+  --obsidian:#101114; --graphite:#16181c; --ash:#1d2025; --smoke:#272b31;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+  --white:#f4f5f7; --soft:#c7cad0; --silver:#878d97; --dim:#5a606b;
+  --warn:#d8a24a; --bad:#c45b52; --good:#7fae8e;
+  --accent:#e8eaee;
+  --r:14px; --r2:10px;
+  --sh-1:0 1px 0 rgba(255,255,255,.04) inset, 0 2px 6px rgba(0,0,0,.5);
+  --sh-2:0 1px 0 rgba(255,255,255,.05) inset, 0 18px 50px -12px rgba(0,0,0,.85);
+  --sh-deep:0 40px 120px -30px rgba(0,0,0,.95);
+  --font:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font); color:var(--soft); background:var(--bg);
+  background-image:radial-gradient(1200px 700px at 70% -10%,#15171b 0%,transparent 60%),
+                   radial-gradient(900px 600px at 0% 110%,#0e0f12 0%,transparent 55%);
+  overflow:hidden; letter-spacing:.2px; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{color:var(--white); font-weight:650; letter-spacing:.5px}
+::selection{background:#2a2e34;color:#fff}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+button{font-family:var(--font);cursor:pointer;color:var(--soft)}
+.scroll::-webkit-scrollbar{width:8px;height:8px}
+.scroll::-webkit-scrollbar-thumb{background:#23262c;border-radius:6px}
+.scroll::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- [LAYOUT] ---------- */
+#app{display:none;height:100vh;grid-template-rows:auto 1fr auto;gap:0}
+.topbar{
+  display:flex;align-items:center;gap:18px;padding:12px 22px;
+  background:linear-gradient(180deg,#101216,#0a0b0d);
+  border-bottom:1px solid var(--line);box-shadow:var(--sh-1);z-index:5
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:230px}
+.brand .glyph{width:30px;height:30px;border-radius:8px;
+  background:conic-gradient(from 210deg,#2b2f36,#0c0d0f,#33373f);
+  border:1px solid var(--line2);box-shadow:var(--sh-1);position:relative}
+.brand .glyph::after{content:"";position:absolute;inset:8px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.5);border-right-color:transparent;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand b{color:var(--white);font-size:14px;letter-spacing:1.5px}
+.brand span{display:block;font-size:9.5px;color:var(--dim);letter-spacing:3px}
+
+.hudbar{display:flex;gap:8px;flex:1;justify-content:center;flex-wrap:wrap}
+.controls{display:flex;align-items:center;gap:8px;min-width:230px;justify-content:flex-end}
+
+.main{display:grid;grid-template-columns:230px 1fr 320px;gap:14px;padding:14px;overflow:hidden}
+.col{min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.center{overflow:hidden}
+
+.statusbar{display:flex;align-items:center;gap:16px;padding:8px 22px;
+  background:#0a0b0d;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+
+/* ---------- [HUD] resource pills ---------- */
+.pill{
+  background:linear-gradient(180deg,var(--graphite),#0d0e11);
+  border:1px solid var(--line);border-radius:var(--r2);padding:7px 13px;
+  min-width:96px;box-shadow:var(--sh-1);position:relative;overflow:hidden
+}
+.pill .lab{font-size:9px;letter-spacing:1.5px;color:var(--silver);text-transform:uppercase;display:flex;gap:5px;align-items:center}
+.pill .val{font-size:16px;color:var(--white);font-weight:600;margin-top:2px}
+.pill .sub{font-size:9.5px;color:var(--dim);margin-top:1px}
+.pill.warn{border-color:rgba(216,162,74,.4)}
+.pill.bad{border-color:rgba(196,91,82,.5);animation:pulseBad 1.4s infinite}
+@keyframes pulseBad{0%,100%{box-shadow:var(--sh-1)}50%{box-shadow:0 0 0 1px rgba(196,91,82,.4),0 0 18px rgba(196,91,82,.25)}}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 6px currentColor}
+.dot.w{background:var(--warn)} .dot.b{background:var(--bad)}
+
+/* ---------- cards / panels ---------- */
+.card{
+  background:linear-gradient(180deg,var(--obsidian),#0a0b0d);
+  border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--sh-2);position:relative;overflow:hidden;display:flex;flex-direction:column
+}
+.card>h3{padding:12px 15px 10px;font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--silver);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.card .body{padding:13px 15px;overflow:auto}
+.card.grow{flex:1;min-height:0}
+.card.grow .body{flex:1}
+
+/* meters */
+.meter{margin:9px 0}
+.meter .row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;color:var(--soft)}
+.meter .row b{color:var(--white);font-weight:600}
+.bar{height:7px;border-radius:5px;background:#0a0b0d;border:1px solid var(--line);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.7)}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,#6a6f78,#e6e9ee);transition:width .4s ease,background .4s}
+.bar.warn>i{background:linear-gradient(90deg,#7a6230,var(--warn))}
+.bar.bad>i{background:linear-gradient(90deg,#6e2f2a,var(--bad))}
+.bar.good>i{background:linear-gradient(90deg,#3f5a48,var(--good))}
+
+/* action buttons */
+.btn{
+  background:linear-gradient(180deg,#1a1d22,#101216);border:1px solid var(--line2);
+  border-radius:9px;padding:9px 12px;font-size:12px;color:var(--soft);
+  box-shadow:var(--sh-1);transition:.15s;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%
+}
+.btn:hover{border-color:rgba(255,255,255,.28);color:var(--white);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.38;cursor:not-allowed;transform:none}
+.btn .cost{font-size:11px;color:var(--silver);font-variant-numeric:tabular-nums}
+.btn.ghost{background:transparent;border-style:dashed}
+.btn small{display:block;font-size:9.5px;color:var(--dim);font-weight:400;margin-top:2px}
+.btn .t{text-align:left}
+.btnrow{display:flex;gap:8px}
+.btnrow .btn{width:auto;flex:1;justify-content:center}
+
+.tabbtn{background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 11px;font-size:11px;letter-spacing:1px;color:var(--silver);text-transform:uppercase}
+.tabbtn.active{background:#15171b;border-color:var(--line2);color:var(--white);box-shadow:var(--sh-1)}
+.tabs{display:flex;gap:5px;padding:6px;background:#0a0b0d;border:1px solid var(--line);border-radius:11px;flex-wrap:wrap}
+
+.ic{background:linear-gradient(180deg,#1a1d22,#0e0f12);border:1px solid var(--line2);border-radius:9px;
+  width:36px;height:34px;display:grid;place-items:center;font-size:13px;color:var(--soft);box-shadow:var(--sh-1)}
+.ic:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+.ic.on{color:var(--white);border-color:rgba(255,255,255,.35);background:#1f2228}
+
+/* ---------- [SCENE] datacenter visualization ---------- */
+.scene{position:relative;flex:1;min-height:0;border-radius:var(--r);overflow:hidden;
+  border:1px solid var(--line);box-shadow:var(--sh-deep);background:#050506}
+#dcCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene .vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 30%,transparent 40%,rgba(0,0,0,.75) 100%);z-index:2}
+.scene .haze{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1s;z-index:1;
+  background:radial-gradient(80% 60% at 50% 80%,rgba(216,162,74,.10),transparent 70%)}
+.scene .scanline{position:absolute;inset:0;pointer-events:none;z-index:3;mix-blend-mode:overlay;opacity:.5;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0,rgba(255,255,255,.02) 1px,transparent 2px,transparent 4px)}
+.scene .label{position:absolute;left:16px;top:14px;z-index:4;font-size:10px;letter-spacing:2px;color:var(--silver);text-transform:uppercase}
+.scene .label b{color:var(--white)}
+.scene .overlayState{position:absolute;right:16px;bottom:14px;z-index:4;font-size:10px;letter-spacing:1px;color:var(--dim);text-align:right}
+
+/* event ticker */
+.ticker{height:160px;display:flex;flex-direction:column}
+.feed{flex:1;overflow:auto;display:flex;flex-direction:column-reverse;gap:7px;padding:11px 14px}
+.ev{font-size:11.5px;line-height:1.45;padding:7px 10px;border-radius:8px;border:1px solid var(--line);
+  background:#0c0d10;box-shadow:var(--sh-1);animation:slideIn .35s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ev time{color:var(--dim);font-size:9.5px;margin-right:7px;font-variant-numeric:tabular-nums}
+.ev.good{border-color:rgba(127,174,142,.3)} .ev.good b{color:var(--good)}
+.ev.warn{border-color:rgba(216,162,74,.3)} .ev.warn b{color:var(--warn)}
+.ev.bad{border-color:rgba(196,91,82,.4)} .ev.bad b{color:var(--bad)}
+
+/* lists */
+.contract,.upg{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:9px;
+  background:linear-gradient(180deg,#101216,#0b0c0e);box-shadow:var(--sh-1)}
+.contract h4,.upg h4{font-size:12.5px;color:var(--white);margin-bottom:3px;display:flex;justify-content:space-between}
+.contract p,.upg p{font-size:10.5px;color:var(--silver);line-height:1.4;margin-bottom:8px}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tag{font-size:9px;letter-spacing:.5px;padding:2px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--soft);background:#0c0d10}
+.tag.g{color:var(--good);border-color:rgba(127,174,142,.4)}
+.tag.w{color:var(--warn);border-color:rgba(216,162,74,.4)}
+
+.slider{width:100%;-webkit-appearance:none;height:5px;border-radius:5px;background:#1a1d22;outline:none;margin:10px 0}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#e8eaee,#aeb3bb);border:1px solid #555;box-shadow:0 2px 6px rgba(0,0,0,.6);cursor:pointer}
+
+/* ---------- [MODAL] ---------- */
+.scrim{position:fixed;inset:0;background:rgba(3,3,4,.78);backdrop-filter:blur(7px);z-index:50;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.scrim.show{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.dialog{max-width:560px;width:100%;background:linear-gradient(180deg,#15171b,#0b0c0e);
+  border:1px solid var(--line2);border-radius:18px;box-shadow:var(--sh-deep);overflow:hidden;animation:rise .3s ease}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.dialog .head{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+.dialog .head .kic{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--silver);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.dialog .head h2{font-size:19px}
+.dialog .head p{font-size:12.5px;color:var(--silver);margin-top:8px;line-height:1.5}
+.headrow{display:flex;gap:15px;align-items:flex-start;margin-top:4px}
+.headtext{flex:1;min-width:0}
+.avatar{width:74px;height:74px;border-radius:14px;flex-shrink:0;overflow:hidden;
+  background:linear-gradient(180deg,#22252b,#0c0d10);border:1px solid var(--line2);
+  box-shadow:var(--sh-2);display:grid;place-items:center;background-size:cover;background-position:center;
+  filter:grayscale(1) contrast(1.05)}
+.avatar span{font-size:24px;color:var(--silver);font-weight:600}
+.who{font-size:10.5px;letter-spacing:1px;color:var(--silver);margin-top:3px;text-transform:uppercase}
+.who b{color:var(--soft)}
+.dlgBanner{height:0;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.08);
+  transition:height .5s ease;position:relative;border-bottom:1px solid var(--line)}
+.dlgBanner.show{height:172px}
+.dlgBanner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(11,12,14,.95))}
+
+/* intro briefing */
+#intro{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;background:#050506;overflow:hidden}
+#intro.show{display:flex;animation:fade .4s}
+#introBg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.28;filter:grayscale(1) contrast(1.05);transform:scale(1.06)}
+.introScrim{position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 40%,transparent 20%,rgba(0,0,0,.93) 90%)}
+.introCard{position:relative;z-index:2;display:flex;gap:26px;max-width:740px;padding:30px;align-items:center}
+.introPortrait{width:200px;height:240px;flex-shrink:0;border-radius:16px;overflow:hidden;background:#0c0d10 center/cover;
+  border:1px solid var(--line2);box-shadow:var(--sh-deep);filter:grayscale(1) contrast(1.05);display:grid;place-items:center}
+.introPortrait span{font-size:60px;color:var(--dim)}
+.introText{flex:1}
+.introText .kicker{font-size:11px;letter-spacing:5px;color:var(--silver);text-transform:uppercase}
+.introText h2{font-size:34px;margin:10px 0 14px;letter-spacing:.5px}
+.introText p{font-size:13px;color:var(--silver);line-height:1.65;margin-bottom:12px}
+.introText .quote{font-size:12px;color:var(--soft);border-left:2px solid var(--line2);padding-left:14px;font-style:italic}
+.introText .quote b{color:var(--white);font-style:normal}
+.introText .start{margin-top:18px}
+.dialog .choices{padding:16px 22px 22px;display:flex;flex-direction:column;gap:9px}
+.choice{text-align:left;border:1px solid var(--line2);background:#101216;border-radius:11px;padding:12px 14px;transition:.15s;box-shadow:var(--sh-1)}
+.choice:hover{border-color:rgba(255,255,255,.35);transform:translateY(-1px);background:#15181d}
+.choice b{color:var(--white);font-size:13px} .choice p{font-size:11px;color:var(--silver);margin-top:4px}
+.choice .eff{font-size:10px;color:var(--dim);margin-top:6px;font-variant-numeric:tabular-nums}
+
+/* ---------- [MENU] ---------- */
+#menu{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#050506;text-align:center;overflow:hidden}
+#menuBg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.30;filter:grayscale(1) contrast(1.05);
+  transform:scale(1.05);transition:opacity 1s}
+#menu .scrim2{position:absolute;inset:0;background:radial-gradient(110% 80% at 50% 30%,transparent 30%,rgba(0,0,0,.92) 100%)}
+#menu .inner{position:relative;z-index:2;max-width:620px;padding:24px}
+#menu .kicker{font-size:11px;letter-spacing:6px;color:var(--silver);text-transform:uppercase}
+#menu h1{font-size:clamp(34px,6vw,62px);line-height:1.02;margin:16px 0 8px;letter-spacing:1px;
+  text-shadow:0 30px 80px rgba(0,0,0,.9)}
+#menu .sub{font-size:13.5px;color:var(--silver);line-height:1.6;max-width:480px;margin:0 auto 26px}
+#menu .variants{display:flex;gap:8px;justify-content:center;margin-bottom:24px;flex-wrap:wrap}
+.vbtn{font-size:11px;letter-spacing:1px;padding:7px 14px;border-radius:30px;border:1px solid var(--line2);
+  background:#0c0d10;color:var(--silver);text-transform:uppercase}
+.vbtn.active{color:var(--white);border-color:rgba(255,255,255,.45);background:#16181c}
+#menu .start{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#0a0b0d;font-weight:700;
+  background:linear-gradient(180deg,#f4f5f7,#c4c8ce);border:none;border-radius:12px;padding:15px 44px;
+  box-shadow:0 20px 60px -12px rgba(255,255,255,.25),var(--sh-1);transition:.18s}
+#menu .start:hover{transform:translateY(-2px);box-shadow:0 28px 70px -12px rgba(255,255,255,.35)}
+#menu .foot{margin-top:30px;font-size:10px;letter-spacing:2px;color:var(--dim)}
+#menu h1 .stl{background:linear-gradient(180deg,#fff,#9aa0a8);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+#menu h1 .mmo{font-weight:300;color:var(--silver);letter-spacing:4px}
+#menu .tagline{font-size:13px;letter-spacing:5px;text-transform:uppercase;color:var(--silver);margin:-2px 0 18px}
+.menubtns{display:flex;flex-direction:column;gap:11px;align-items:center;max-width:320px;margin:0 auto}
+.menubtns .start{width:100%}
+.mbtn{width:100%;font-size:13px;letter-spacing:1px;padding:13px;border-radius:12px;border:1px solid var(--line2);
+  background:linear-gradient(180deg,#16181c,#0c0d10);color:var(--soft);box-shadow:var(--sh-1);transition:.16s}
+.mbtn:hover{color:#fff;border-color:rgba(255,255,255,.35);transform:translateY(-2px)}
+
+/* ---------- [OVERLAY] S.T.L Network / Guide ---------- */
+.overlay{position:fixed;inset:0;z-index:58;display:none;background:rgba(3,3,4,.9);backdrop-filter:blur(10px);padding:24px}
+.overlay.show{display:block;animation:fade .25s}
+.ovBg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.10;filter:grayscale(1)}
+.ovInner{position:relative;max-width:1080px;margin:0 auto;height:100%;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#0e0f12,#0a0b0d);border:1px solid var(--line2);border-radius:18px;box-shadow:var(--sh-deep);overflow:hidden}
+.ovHead{display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ovTitle{font-size:16px;letter-spacing:3px;color:var(--silver)} .ovTitle b{color:var(--white)}
+.ovTabs{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.ovTab{background:transparent;border:1px solid transparent;border-radius:9px;padding:8px 13px;font-size:12px;color:var(--silver);letter-spacing:.5px}
+.ovTab.active{background:#16181c;border-color:var(--line2);color:var(--white);box-shadow:var(--sh-1)}
+.ovTab:hover{color:var(--white)}
+.ovClose{background:linear-gradient(180deg,#1a1d22,#101216);border:1px solid var(--line2);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--soft)}
+.ovClose:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+.ovBody{flex:1;overflow:auto;padding:20px 22px}
+
+/* leaderboard */
+.lbRow{display:grid;grid-template-columns:42px 92px 1fr auto;gap:14px;align-items:center;padding:11px;margin-bottom:9px;
+  border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#101216,#0b0c0e);box-shadow:var(--sh-1)}
+.lbRow.you{border-color:rgba(255,255,255,.4);background:linear-gradient(180deg,#1a1d22,#0d0e11)}
+.lbRank{font-size:20px;font-weight:700;color:var(--white);text-align:center;font-variant-numeric:tabular-nums}
+.lbRank small{display:block;font-size:8px;color:var(--dim);letter-spacing:1px}
+.lbThumb{width:92px;height:58px;border-radius:8px;background:#050506 center/cover;border:1px solid var(--line2);filter:grayscale(1) contrast(1.05)}
+.lbName{font-size:14px;color:var(--white);font-weight:600}
+.lbName .badge{font-size:9px;letter-spacing:1px;color:#0a0b0d;background:var(--soft);border-radius:20px;padding:1px 7px;margin-left:8px;vertical-align:middle}
+.lbDoing{font-size:11px;color:var(--silver);margin-top:3px}
+.lbStats{display:flex;gap:14px;text-align:right}
+.lbStats div{font-size:9px;color:var(--dim);letter-spacing:1px}
+.lbStats div b{display:block;font-size:15px;color:var(--white);font-variant-numeric:tabular-nums}
+
+/* atlas gallery */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.gcard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0b0c0e;box-shadow:var(--sh-2);position:relative}
+.gcard.live{border-color:rgba(255,255,255,.45)}
+.gcard .gimg{height:150px;background:#050506 center/cover;filter:grayscale(1) contrast(1.06)}
+.gcard .gcap{padding:11px 13px}
+.gcard .gcap h4{font-size:13px;color:var(--white);display:flex;justify-content:space-between;align-items:center}
+.gcard .gcap p{font-size:11px;color:var(--silver);margin-top:5px;line-height:1.45}
+.liveTag{font-size:8.5px;letter-spacing:1px;color:#0a0b0d;background:var(--good);border-radius:20px;padding:2px 8px}
+
+/* council */
+.council{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ccard{border:1px solid var(--line);border-radius:12px;padding:14px;background:linear-gradient(180deg,#101216,#0b0c0e);box-shadow:var(--sh-1);display:flex;gap:13px;align-items:center}
+.ccard .cface{width:64px;height:64px;border-radius:12px;background:#0c0d10 center/cover;border:1px solid var(--line2);filter:grayscale(1);flex-shrink:0;display:grid;place-items:center;color:var(--dim);font-size:22px}
+.ccard h4{font-size:13px;color:var(--white)} .ccard .crole{font-size:10px;letter-spacing:1px;color:var(--silver);text-transform:uppercase;margin:2px 0 5px} .ccard p{font-size:10.5px;color:var(--silver);line-height:1.4}
+
+/* guide */
+.guide h3{font-size:14px;color:var(--white);margin:18px 0 8px;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+.guide h3:first-child{margin-top:0}
+.guide p,.guide li{font-size:12.5px;color:var(--soft);line-height:1.65}
+.guide ul{margin:6px 0 6px 4px;list-style:none}
+.guide li{padding:5px 0 5px 22px;position:relative}
+.guide li::before{content:"▸";position:absolute;left:4px;color:var(--silver)}
+.guide .gbox{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;background:#0c0d10;box-shadow:var(--sh-1)}
+.guide b{color:var(--white)} .guide .win{color:var(--good)} .guide .lose{color:var(--bad)}
+.guide .pilltag{display:inline-block;font-size:11px;color:#0a0b0d;background:var(--soft);border-radius:6px;padding:2px 8px;margin:2px;font-weight:600}
+
+.help{color:var(--dim);cursor:help;border-bottom:1px dotted var(--dim)}
+.hidden{display:none!important}
+.flash{animation:flashNum .5s}
+@keyframes flashNum{0%{color:var(--white)}50%{color:var(--accent);text-shadow:0 0 12px rgba(232,234,238,.5)}100%{}}
+.center-msg{display:grid;place-items:center;height:100%;color:var(--dim);font-size:12px;text-align:center;padding:20px}
+.kv{display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px solid var(--line)}
+.kv b{color:var(--white);font-weight:600}
+.kv span{color:var(--silver)}
+</style>
+</head>
+<body>
+
+<!-- ===================== [MENU] ===================== -->
+<div id="menu">
+  <div id="menuBg"></div>
+  <div class="scrim2"></div>
+  <div class="inner">
+    <div class="kicker">Frontier Compute · Online Operators Network</div>
+    <h1 id="menuTitle"><span class="stl">S.T.L</span> <span class="mmo">MMO</span></h1>
+    <div class="tagline">Servers · Trust · Legitimacy</div>
+    <p class="sub">Run an AI datacenter. <b>Make money</b> selling compute, keep the public's <b>Trust</b> by going green, and out-rank rival operators on the live network — before regulators shut you down.</p>
+    <div class="menubtns">
+      <button class="start" onclick="Game.newGame()">▶ Play</button>
+      <button class="mbtn" onclick="UI.openGuide()">📘 How to Play</button>
+      <button class="mbtn" onclick="UI.openNetwork('board')">🌐 S.T.L Network</button>
+      <button class="mbtn hidden" id="continueBtn" onclick="Game.loadGame()">↺ Continue</button>
+    </div>
+    <input id="seedInput" type="hidden" value="" />
+    <div class="foot">S.T.L MMO · SERVERS · TRUST · LEGITIMACY · v2.0</div>
+  </div>
+</div>
+
+<!-- ===================== [INTRO BRIEFING] ===================== -->
+<div id="intro">
+  <div id="introBg"></div>
+  <div class="introScrim"></div>
+  <div class="introCard">
+    <div class="introPortrait" id="introPortrait"><span>R</span></div>
+    <div class="introText">
+      <div class="kicker">DAY ZERO BRIEFING</div>
+      <h2>The cluster is yours.</h2>
+      <p>You've leased a fragile compute footprint and a skeleton crew. Sell inference, survive the incidents, and earn public legitimacy — fund the environment or regulators will close us down.</p>
+      <p class="quote">"Profit keeps the lights on. Trust keeps the doors open. Lose either and we're finished." — <b>R. Okonkwo, Operations Chief</b></p>
+      <button class="start" onclick="Game.beginRun()">Take command →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== [APP] ===================== -->
+<div id="app">
+  <!-- topbar -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="glyph"></div>
+      <div><b id="brandName">S.T.L MMO</b><span>SERVERS · TRUST · LEGITIMACY</span></div>
+    </div>
+    <div class="hudbar" id="hud"></div>
+    <div class="controls">
+      <button class="ic" title="S.T.L Network — rivals, scenes, council" onclick="UI.openNetwork('board')">🌐</button>
+      <button class="ic" title="How to Play" onclick="UI.openGuide()">?</button>
+      <button class="ic" id="btnSound" title="Toggle ambience" onclick="Game.toggleSound()">♪</button>
+      <button class="ic" id="btnPause" title="Pause / Resume (Space)" onclick="Game.togglePause()">⏸</button>
+      <button class="ic" id="spd1" title="Normal speed" onclick="Game.setSpeed(1)">▶</button>
+      <button class="ic" id="spd3" title="Fast speed" onclick="Game.setSpeed(3)">▶▶</button>
+      <button class="ic" title="Save run" onclick="Game.saveGame(true)">⤓</button>
+      <button class="ic" title="Quit to menu" onclick="Game.quit()">⏏</button>
+    </div>
+  </div>
+
+  <!-- main 3-col -->
+  <div class="main">
+    <!-- LEFT: operations actions -->
+    <div class="col">
+      <div class="card grow">
+        <h3>Operations <span class="mono" id="rackCount" style="color:var(--white)"></span></h3>
+        <div class="body scroll" id="opsActions"></div>
+      </div>
+    </div>
+
+    <!-- CENTER: scene + tabs -->
+    <div class="col center">
+      <div class="scene">
+        <canvas id="dcCanvas"></canvas>
+        <div class="haze" id="haze"></div>
+        <div class="scanline"></div>
+        <div class="vignette"></div>
+        <div class="label">FACILITY · <b id="sceneName">HALL 01</b></div>
+        <div class="overlayState" id="sceneState">NOMINAL</div>
+      </div>
+      <div class="card ticker">
+        <h3>Live Operations Feed <span id="dayClock" class="mono" style="color:var(--silver)"></span></h3>
+        <div class="feed scroll" id="feed"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: tabbed panels -->
+    <div class="col">
+      <div class="tabs" id="tabs">
+        <button class="tabbtn active" data-tab="market">💰 Sell</button>
+        <button class="tabbtn" data-tab="sustain">🌱 Green</button>
+        <button class="tabbtn" data-tab="upgrades">🔧 Upgrade</button>
+        <button class="tabbtn" data-tab="risk">⚠️ Danger</button>
+      </div>
+      <div class="card grow">
+        <div class="body scroll" id="panel"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- status bar -->
+  <div class="statusbar">
+    <span id="statusMain">SYSTEMS NOMINAL</span>
+    <span style="margin-left:auto" id="statusObj"></span>
+  </div>
+</div>
+
+<!-- ===================== [MODAL] ===================== -->
+<div class="scrim" id="scrim">
+  <div class="dialog">
+    <div class="dlgBanner" id="dlgBanner"></div>
+    <div class="head">
+      <div class="kic" id="dlgKic"><span class="dot w"></span> INCIDENT</div>
+      <div class="headrow">
+        <div class="avatar" id="dlgAvatar"><span id="dlgMono">?</span></div>
+        <div class="headtext">
+          <h2 id="dlgTitle"></h2>
+          <div class="who" id="dlgWho"></div>
+          <p id="dlgBody"></p>
+        </div>
+      </div>
+    </div>
+    <div class="choices" id="dlgChoices"></div>
+  </div>
+</div>
+
+<!-- ===================== [S.T.L NETWORK / GUIDE OVERLAY] ===================== -->
+<div class="overlay" id="overlay">
+  <div class="ovBg" id="ovBg"></div>
+  <div class="ovInner">
+    <div class="ovHead">
+      <div class="ovTitle"><b>S.T.L</b> NETWORK</div>
+      <div class="ovTabs" id="ovTabs">
+        <button class="ovTab active" data-ov="board">🏆 Leaderboard</button>
+        <button class="ovTab" data-ov="atlas">🗺️ Atlas</button>
+        <button class="ovTab" data-ov="council">👥 Council</button>
+        <button class="ovTab" data-ov="guide">📘 Guide</button>
+      </div>
+      <button class="ovClose" onclick="UI.closeOverlay()">✕ Close</button>
+    </div>
+    <div class="ovBody scroll" id="ovBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   src/game/balance.js  — tunable constants
+   ============================================================ */
+const CFG = {
+  tickMs: 220,            // sim tick
+  ticksPerDay: 40,        // ~9s/day at 1x
+  start:{ cash:120, racks:2, staff:3, security:1, sustainTeam:0,
+          cooling:1.4, power:3.0, utilTarget:0.55, price:1.0 },
+  rackCompute:8,          // compute units per rack
+  rackPower:0.85,         // power draw per rack at full util
+  rackHeat:0.9,
+  staffCost:6, secCost:4, sustainCost:8,
+  payrollPerStaff:1.4,    // $/day per head (ops+sec+sustain)
+  baseEnergyPrice:0.9,
+};
+
+/* ============================================================
+   src/game/state.js  — central game state schema
+   ============================================================ */
+let S = null;
+function freshState(seed){
+  return {
+    seed, title:"OpenAI Datacenter Tycoon", day:0, tick:0, speed:1, paused:false, over:false,
+    // financial
+    cash:CFG.start.cash, revenue:0, opCost:0, profit:0, investor:55,
+    // infra
+    racks:CFG.start.racks, rackHealth:100, chips:1.0 /*efficiency mult*/, chipInv:6,
+    util:CFG.start.utilTarget, utilTarget:CFG.start.utilTarget,
+    power:CFG.start.power, cooling:CFG.start.cooling, battery:30, reliability:92,
+    heat:30, maintDebt:0,
+    // human/gov
+    staff:CFG.start.staff, security:CFG.start.security, sustainTeam:0, morale:80,
+    compliance:35, secPosture:30,
+    // social
+    trust:60, notability:8, scrutiny:12, shutdownRisk:6, envScore:48, transparency:20,
+    // market
+    price:CFG.start.price, demand:0.6, energyPrice:CFG.baseEnergyPrice, competition:0.4,
+    waitlist:0, churn:0, contracts:[], openContracts:[],
+    // progress
+    upgrades:{}, ngos:{}, warnings:0, ignoredWarnings:0,
+    statRevenue:0, peakNotability:8, profitStreak:0,
+    eventCooldown:6, lastEvents:[], history:[],
+  };
+}
+
+/* ============================================================
+   src/game/saves.js
+   ============================================================ */
+const SAVE_KEY="odt_save_v1";
+let memSave=null;
+function trySave(obj){
+  try{ localStorage.setItem(SAVE_KEY,JSON.stringify(obj)); return true; }
+  catch(e){ memSave=JSON.parse(JSON.stringify(obj)); return false; }
+}
+function tryLoad(){
+  try{ const r=localStorage.getItem(SAVE_KEY); if(r) return JSON.parse(r); }catch(e){}
+  return memSave;
+}
+function hasSave(){ try{ if(localStorage.getItem(SAVE_KEY))return true; }catch(e){} return !!memSave; }
+
+/* ============================================================
+   src/game/rng.js — seeded
+   ============================================================ */
+let _rng=Math.random;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function R(){return _rng();}
+function rand(a,b){return a+R()*(b-a);}
+function chance(p){return R()<p;}
+function pick(arr){return arr[Math.floor(R()*arr.length)];}
+
+/* ============================================================
+   src/game/balance tables — actions / contracts / upgrades / ngos
+   ============================================================ */
+const OPS_ACTIONS=[
+  {id:"rack", name:"Lease server rack", desc:"+8 compute · +power draw · +heat", cost:s=>Math.round(34*Math.pow(1.18,s.racks-2)),
+    can:s=>true, run:s=>{ s.racks++; feed("Provisioned a new rack. Compute capacity expanded.","good"); }},
+  {id:"chip", name:"Upgrade chip generation", desc:"+efficiency: more compute, less heat per watt", cost:s=>Math.round(70*Math.pow(1.5,Math.round((s.chips-1)/0.25))),
+    can:s=>s.chips<2.0, run:s=>{ s.chips=+(s.chips+0.25).toFixed(2); s.heat=Math.max(10,s.heat-6); feed("Deployed next-gen silicon. Efficiency up, thermals improved.","good"); }},
+  {id:"cool", name:"Install cooling unit", desc:"+cooling capacity, reduces heat buildup", cost:s=>Math.round(28*Math.pow(1.2,Math.round(s.cooling/0.6))),
+    can:s=>true, run:s=>{ s.cooling=+(s.cooling+0.6).toFixed(2); feed("Cooling loop expanded. Thermal headroom increased.","good"); }},
+  {id:"power", name:"Add backup power / battery", desc:"+power capacity, +battery reserve", cost:s=>Math.round(30*Math.pow(1.2,Math.round(s.power/0.8))),
+    can:s=>true, run:s=>{ s.power=+(s.power+0.8).toFixed(2); s.battery=Math.min(100,s.battery+20); feed("Battery bank + generator capacity added.","good"); }},
+  {id:"staff", name:"Hire operations staff", desc:"+throughput response, lowers fatigue load", cost:s=>CFG.staffCost+s.staff*2,
+    can:s=>true, run:s=>{ s.staff++; s.morale=Math.min(100,s.morale+2); feed("Hired an operations engineer.","good"); }},
+  {id:"sec", name:"Hire security engineer", desc:"+security posture, lowers breach risk", cost:s=>CFG.secCost+s.security*4,
+    can:s=>true, run:s=>{ s.security++; s.secPosture=Math.min(100,s.secPosture+12); feed("Security posture strengthened.","good"); }},
+  {id:"sustainTeam", name:"Build sustainability office", desc:"+env score over time, +compliance", cost:s=>CFG.sustainCost+s.sustainTeam*6,
+    can:s=>true, run:s=>{ s.sustainTeam++; s.compliance=Math.min(100,s.compliance+8); feed("Expanded the sustainability office.","good"); }},
+  {id:"patch", name:"Patch & maintenance sweep", desc:"clears maintenance debt, +reliability", cost:s=>10+Math.round(s.maintDebt*0.5),
+    can:s=>s.maintDebt>2, run:s=>{ s.maintDebt=0; s.reliability=Math.min(100,s.reliability+5); s.rackHealth=Math.min(100,s.rackHealth+8); feed("Maintenance sweep complete. Debt cleared.","good"); }},
+  {id:"chipbuy", name:"Buy chip inventory (spot)", desc:"+6 chip inventory at current market price", cost:s=>Math.round(18*(0.7+s.competition)),
+    can:s=>true, run:s=>{ s.chipInv+=6; feed("Acquired a chip batch on the spot market.",""); }},
+];
+
+const CONTRACT_POOL=[
+  {n:"API spot demand",  d:"Open inference demand. Flexible, low loyalty.", rev:[6,11], len:[20,40], rel:60, trust:0, note:0, churnRisk:.25, tags:["FLEXIBLE"]},
+  {n:"Startup batch jobs",d:"Bursty research workloads from AI startups.", rev:[9,15], len:[25,45], rel:70, trust:1, note:1, churnRisk:.18, tags:["RESEARCH"]},
+  {n:"Enterprise SaaS contract",d:"Steady monthly enterprise inference.", rev:[16,26], len:[40,70], rel:85, trust:3, note:2, churnRisk:.10, tags:["ENTERPRISE","SLA 99.9"]},
+  {n:"Government research grant",d:"Prestige partnership. Strict compliance.", rev:[20,32], len:[50,80], rel:92, trust:4, note:5, churnRisk:.08, tags:["GOV","HIGH SCRUTINY"]},
+  {n:"Burst capacity auction",d:"Short, high-margin priority compute.", rev:[22,40], len:[8,16], rel:75, trust:0, note:2, churnRisk:.30, tags:["BURST","PREMIUM"]},
+  {n:"Landmark global contract",d:"Civilization-scale frontier deployment.", rev:[45,70], len:[70,110], rel:97, trust:8, note:14, churnRisk:.05, tags:["LANDMARK","GLOBAL"], minNote:45},
+];
+
+const UPGRADES=[
+  // infra
+  {id:"liquid",cat:"Infrastructure",n:"Liquid cooling",d:"Cooling effectiveness +60%. Heat falls hard.",cost:140,eff:s=>{s.cooling*=1.6;},tag:"less risk"},
+  {id:"microgrid",cat:"Infrastructure",n:"Microgrid integration",d:"Renewable power, energy bills −30%, +env.",cost:180,eff:s=>{s.envScore+=8;s._energyDiscount=(s._energyDiscount||1)*0.7;},tag:"env + money"},
+  {id:"redund",cat:"Infrastructure",n:"Redundant networking",d:"Reliability floor raised, churn −.",cost:120,eff:s=>{s.reliability=Math.min(100,s.reliability+8);s._relFloor=80;},tag:"less risk"},
+  // software
+  {id:"orch",cat:"Software",n:"Smart orchestration",d:"Effective compute +18% at same power.",cost:130,eff:s=>{s._orch=1.18;},tag:"more money"},
+  {id:"predict",cat:"Software",n:"Incident prediction",d:"Failure & breach chance reduced.",cost:110,eff:s=>{s._predict=0.6;},tag:"less risk"},
+  {id:"routing",cat:"Software",n:"Energy-aware routing",d:"Heat per util −20%, slight env boost.",cost:120,eff:s=>{s._heatMul=0.8;s.envScore+=4;},tag:"less risk + env"},
+  // governance
+  {id:"legal",cat:"Governance",n:"Legal & compliance team",d:"Compliance +25, audits far less harmful.",cost:100,eff:s=>{s.compliance=Math.min(100,s.compliance+25);s._compMit=1;},tag:"survival"},
+  {id:"report",cat:"Governance",n:"Public reporting stack",d:"Transparency +30 → trust grows faster.",cost:90,eff:s=>{s.transparency=Math.min(100,s.transparency+30);},tag:"more trust"},
+  {id:"sustoffice",cat:"Governance",n:"Sustainability technologies",d:"Env score climbs passively. Water stress −.",cost:150,eff:s=>{s._envPassive=0.25;s.envScore+=6;},tag:"env"},
+  // brand
+  {id:"portal",cat:"Brand",n:"Transparency portal",d:"Notability +6, scrutiny −, better press.",cost:115,eff:s=>{s.notability+=6;s.scrutiny=Math.max(0,s.scrutiny-10);},tag:"notability"},
+  {id:"audit",cat:"Brand",n:"Independent audit partnership",d:"Regulator tolerance up. Shutdown risk −.",cost:135,eff:s=>{s._regTol=1;s.shutdownRisk=Math.max(0,s.shutdownRisk-8);},tag:"survival"},
+];
+
+const NGOS=[
+  {id:"forest",n:"Forest Restoration Fund",d:"Reforestation at scale. Strong long-term env score.",cost:24,env:9,trust:3,note:2,scrut:-2},
+  {id:"water",n:"Water Stewardship Coalition",d:"Offsets datacenter water draw. Calms backlash.",cost:20,env:6,trust:5,note:1,scrut:-4},
+  {id:"renew",n:"Renewable Access Initiative",d:"Funds clean grids. Boosts efficiency narrative.",cost:30,env:11,trust:3,note:3,scrut:-2},
+  {id:"habitat",n:"Local Habitat Recovery",d:"Community-facing. Big trust, modest env.",cost:16,env:4,trust:8,note:2,scrut:-3},
+  {id:"lab",n:"Climate Resilience Lab",d:"Prestige philanthropy. Major notability.",cost:40,env:7,trust:2,note:9,scrut:-1},
+];
+
+/* ============================================================
+   src/game/rivals.js — the "MMO" layer: simulated rival operators
+   ============================================================ */
+const RIVAL_DEFS=[
+  {name:"Aether Compute",   img:"rival-aerial"},
+  {name:"Helios Grid",      img:"rival-solar"},
+  {name:"Vault Systems",    img:"rival-bunker"},
+  {name:"Tidewater AI",     img:"rival-ocean"},
+  {name:"Polar Frame",      img:"rival-arctic"},
+  {name:"Spire Networks",   img:"rival-tower"},
+  {name:"Onyx Foundry",     img:"hall-mega"},
+  {name:"Verdant Labs",     img:"hall-green"},
+];
+const RIVAL_DOING=[
+  "signing a major enterprise contract","funding ocean cleanup","under regulator audit","expanding a new wing",
+  "fighting an activist campaign","hit by a heat wave","posting record uptime","buying chips on the spot market",
+  "fined for emissions","winning a sustainability award","recovering from a breach","raising fresh capital",
+  "throttling under power stress","opening a green datacenter","losing a key client","topping the trust index",
+];
+function initRivals(){
+  S.rivals=RIVAL_DEFS.map((d,i)=>({ name:d.name, img:d.img,
+    compute: 40+Math.round(R()*180), note: 6+Math.round(R()*30),
+    trust: 35+Math.round(R()*45), env: 30+Math.round(R()*50),
+    doing: pick(RIVAL_DOING), heat:0 }));
+}
+function driftRivals(){
+  if(!S.rivals) return;
+  S.rivals.forEach(r=>{
+    r.compute=clamp(r.compute*(1+rand(-0.03,0.05)),20,2000);
+    r.note=clamp(r.note+rand(-0.6,0.9),0,100);
+    r.trust=clamp(r.trust+rand(-2,2),0,100);
+    r.env=clamp(r.env+rand(-1.5,1.8),0,100);
+    if(chance(0.18)){ r.doing=pick(RIVAL_DOING);
+      if(chance(0.4)) feed(`📡 <b>${r.name}</b> is ${r.doing}.`,""); }
+  });
+}
+function playerScore(){ return effectiveCompute()*0.4 + S.notability*3 + S.trust*0.6 + S.envScore*0.4; }
+function rivalScore(r){ return r.compute*0.4 + r.note*3 + r.trust*0.6 + r.env*0.4; }
+function leaderboard(){
+  const rows=(S.rivals||[]).map(r=>({...r, you:false, score:rivalScore(r)}));
+  rows.push({ name:"YOU", img:Scene&&S?"":"", you:true, compute:effectiveCompute(), note:S.notability, trust:S.trust, env:S.envScore, doing:nextObjectiveHint().replace(/^[A-Z]+: /,''), score:playerScore() });
+  rows.sort((a,b)=>b.score-a.score);
+  return rows;
+}
+function playerRank(){ return leaderboard().findIndex(r=>r.you)+1; }
+
+/* ============================================================
+   src/render/datacenterView.js — canvas scene
+   ============================================================ */
+const Scene=(()=>{
+  let cv,ctx,W,H,dpr,racks=[],t=0;
+  const imgs={}; let curKey="datacenter-hall", curAlpha=0, prevImg=null, prevAlpha=0;
+  function loadImg(key){ if(imgs[key]!==undefined) return; imgs[key]=null;
+    const im=new Image(); im.onload=()=>imgs[key]=im; im.onerror=()=>imgs[key]=false; im.src=`assets/ui/${key}.png`; }
+  function pickKey(){ if(!S) return "datacenter-hall";
+    if(S.heat>80) return "hall-hot";
+    if(S.envScore>=66 && S.trust>=55) return "hall-green";
+    if(S.racks>=16) return "hall-mega";
+    return "datacenter-hall"; }
+  function init(){
+    cv=document.getElementById('dcCanvas'); ctx=cv.getContext('2d');
+    resize(); window.addEventListener('resize',resize);
+    ["datacenter-hall","hall-mega","hall-green","hall-hot"].forEach(loadImg);
+    buildRacks();
+  }
+  function resize(){ dpr=Math.min(2,window.devicePixelRatio||1);
+    const r=cv.getBoundingClientRect(); W=cv.width=r.width*dpr; H=cv.height=r.height*dpr; }
+  function buildRacks(){ racks=[]; const n=Math.min(64, 14+(S?S.racks:2)*2);
+    for(let i=0;i<n;i++) racks.push({ph:R()*6.28, blink:R()*6.28, fail:false}); }
+  function draw(){
+    if(!ctx) return; t+=0.016;
+    ctx.clearRect(0,0,W,H);
+    // base gradient floor
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#0a0b0d'); g.addColorStop(.55,'#070809'); g.addColorStop(1,'#020203');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    // ---- state-driven crossfading background ----
+    const want=pickKey();
+    if(want!==curKey){ prevImg=imgs[curKey]; prevAlpha=curAlpha; curKey=want; curAlpha=0; loadImg(curKey); }
+    curAlpha=Math.min(1,curAlpha+0.012); prevAlpha=Math.max(0,prevAlpha-0.012);
+    const par=Math.sin(t*0.15)*W*0.012; // subtle parallax drift
+    if(prevImg){ ctx.globalAlpha=0.26*prevAlpha; ctx.drawImage(prevImg,par-W*0.03,0,W*1.06,H); }
+    if(imgs[curKey]){ ctx.globalAlpha=0.28*curAlpha; ctx.drawImage(imgs[curKey],par-W*0.03,0,W*1.06,H); }
+    ctx.globalAlpha=1;
+    const heat=S?S.heat:30, util=S?S.util:.5, fail=S?(100-S.reliability):8;
+    // perspective rack rows
+    const rows=4, cols=Math.ceil(racks.length/rows);
+    const cx=W*0.5, hz=H*0.30;
+    for(let row=0;row<rows;row++){
+      const depth=row/rows;
+      const y=hz+ (H-hz)*Math.pow(depth+0.18,1.25);
+      const scale=0.35+depth*0.95;
+      const rackW=(W*0.62/cols)*scale, rackH=(H*0.26)*scale;
+      for(let c=0;c<cols;c++){
+        const idx=row*cols+c; if(idx>=racks.length) break; const rk=racks[idx];
+        const spread=(c-(cols-1)/2);
+        const x=cx + spread*(rackW*1.25)*(0.6+depth*0.7);
+        // shadow
+        ctx.fillStyle='rgba(0,0,0,'+(0.5*scale)+')';
+        ctx.beginPath(); ctx.ellipse(x+rackW*0.5,y+rackH+4,rackW*0.6,rackH*0.12,0,0,6.28); ctx.fill();
+        // rack body
+        const dark=12+depth*16;
+        const rfail = idx>racks.length*(S?S.reliability/100:0.95);
+        const lg=ctx.createLinearGradient(x,y,x+rackW,y);
+        lg.addColorStop(0,'rgb('+(dark)+','+(dark+1)+','+(dark+3)+')');
+        lg.addColorStop(.5,'rgb('+(dark+18)+','+(dark+20)+','+(dark+24)+')');
+        lg.addColorStop(1,'rgb('+(dark)+','+(dark+1)+','+(dark+3)+')');
+        ctx.fillStyle=lg; roundRect(x,y,rackW,rackH,3*scale); ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,'+(0.05+depth*0.06)+')'; ctx.lineWidth=1; ctx.stroke();
+        // status LEDs
+        const leds=Math.floor(rackH/(7*scale));
+        for(let l=0;l<leds;l++){
+          const ly=y+5*scale+l*7*scale; if(ly>y+rackH-4*scale) break;
+          let on = ((l+idx)%3!==0) ? true : (Math.sin(t*3+rk.blink+l)>(-0.2));
+          let br = on? (0.5+0.5*Math.abs(Math.sin(t*2+rk.ph+l))) : 0.06;
+          let col;
+          if(rfail){ col='rgba(60,60,64,'+br*0.5+')'; }
+          else if(heat>72 && (l%4===0)){ col='rgba(216,162,74,'+br+')'; }      // amber overheat
+          else if(fail>30 && l===leds-1){ col='rgba(196,91,82,'+br+')'; }
+          else { col='rgba(244,245,247,'+(br*(0.5+util*0.5))+')'; }
+          ctx.fillStyle=col;
+          ctx.fillRect(x+4*scale, ly, rackW-8*scale, 2.4*scale);
+        }
+      }
+    }
+    // overheat shimmer / haze
+    if(heat>68){ const a=Math.min(.28,(heat-68)/120);
+      ctx.fillStyle='rgba(216,162,74,'+a*(0.6+0.4*Math.sin(t*2))+')'; ctx.fillRect(0,H*0.4,W,H*0.6); }
+    // power flicker
+    if(S && S.battery<15 && Math.sin(t*14)>0.7){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,0,W,H); }
+    requestAnimationFrame(draw);
+  }
+  function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  return {init,draw,buildRacks};
+})();
+
+/* ============================================================
+   src/ui — rendering helpers
+   ============================================================ */
+function $(id){return document.getElementById(id);}
+function bgFrom(el,key){ const im=new Image(); im.onload=()=>el.style.backgroundImage=`url(assets/ui/${key}.png)`; im.onerror=()=>el.style.background='radial-gradient(circle at 50% 40%,#1a1d22,#050506)'; im.src=`assets/ui/${key}.png`; }
+function fmt(n){ n=Math.round(n);
+  if(Math.abs(n)>=1e6) return (n/1e6).toFixed(2)+"M";
+  if(Math.abs(n)>=1e3) return (n/1e3).toFixed(1)+"k";
+  return ""+n; }
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+let _prevHud={};
+function renderHUD(){
+  const items=[
+    {k:"cash",lab:"Cash",val:"$"+fmt(S.cash),sub:(S.profit>=0?"+":"")+"$"+fmt(S.profit)+"/day",state:S.cash<25?"bad":S.cash<60?"warn":""},
+    {k:"compute",lab:"Compute",val:fmt(effectiveCompute()),sub:Math.round(S.util*100)+"% util",state:""},
+    {k:"trust",lab:"Trust",val:Math.round(S.trust),sub:trustWord(),state:S.trust<30?"bad":S.trust<50?"warn":""},
+    {k:"env",lab:"Green",val:Math.round(S.envScore),sub:S.envScore<35?"critical!":"",state:S.envScore<30?"bad":S.envScore<45?"warn":""},
+    {k:"note",lab:"Fame",val:Math.round(S.notability),sub:noteTier(),state:""},
+    {k:"risk",lab:"Shutdown",val:Math.round(S.shutdownRisk)+"%",sub:riskWord(),state:S.shutdownRisk>70?"bad":S.shutdownRisk>40?"warn":""},
+  ];
+  $('hud').innerHTML=items.map(i=>{
+    const flash=_prevHud[i.k]!==undefined&&_prevHud[i.k]!==i.val?'flash':'';
+    _prevHud[i.k]=i.val;
+    const d=i.state==='bad'?'b':i.state==='warn'?'w':'';
+    return `<div class="pill ${i.state}"><div class="lab"><span class="dot ${d}"></span>${i.lab}</div>
+      <div class="val mono ${flash}">${i.val}</div><div class="sub">${i.sub}</div></div>`;
+  }).join('');
+}
+function trustWord(){return S.trust>75?"revered":S.trust>55?"respected":S.trust>35?"watched":"distrusted";}
+function riskWord(){return S.shutdownRisk>70?"imminent":S.shutdownRisk>40?"under inquiry":S.shutdownRisk>20?"scrutinized":"stable";}
+function noteTier(){const n=S.notability;return n>=80?"Global Frontier":n>=55?"Major Operator":n>=30?"Known Player":n>=12?"Emerging":"Obscure";}
+
+function renderOps(){
+  $('rackCount').textContent=S.racks+" racks";
+  $('opsActions').innerHTML=OPS_ACTIONS.map(a=>{
+    const cost=a.cost(S); const ok=a.can(S)&&S.cash>=cost;
+    return `<button class="btn" ${ok?'':'disabled'} onclick="Game.doAction('${a.id}')">
+      <span class="t"><b style="color:var(--white);font-size:12px">${a.name}</b><small>${a.desc}</small></span>
+      <span class="cost">$${cost}</span></button>`;
+  }).join('') + opsMeters();
+}
+function opsMeters(){
+  const m=(lab,v,max,inv)=>{
+    const pct=clamp(v/max*100,0,100);
+    let cls=''; const good=inv?100-pct:pct;
+    if(good<33)cls='bad';else if(good<60)cls='warn';else cls='good';
+    return `<div class="meter"><div class="row"><span>${lab}</span><b>${Math.round(v)}${max===100?'':' '}</b></div>
+      <div class="bar ${cls}"><i style="width:${pct}%"></i></div></div>`;
+  };
+  return `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+    ${m('Heat',S.heat,100,true)}
+    ${m('Reliability',S.reliability,100)}
+    ${m('Cooling load',coolingLoad()*100,100,true)}
+    ${m('Battery reserve',S.battery,100)}
+    ${m('Staff morale',S.morale,100)}
+    ${m('Maintenance debt',S.maintDebt,30,true)}
+    ${m('Security posture',S.secPosture,100)}
+  </div>`;
+}
+
+/* ----- panels ----- */
+let curTab='market';
+function renderPanel(){
+  const p=$('panel');
+  if(curTab==='market') p.innerHTML=panelMarket();
+  else if(curTab==='sustain') p.innerHTML=panelSustain();
+  else if(curTab==='upgrades') p.innerHTML=panelUpgrades();
+  else if(curTab==='risk') p.innerHTML=panelRisk();
+}
+function panelMarket(){
+  const dm=Math.round(S.demand*100), comp=Math.round(S.competition*100);
+  let html=`
+  <div class="meter"><div class="row"><span>Spot demand</span><b>${dm}%</b></div><div class="bar ${dm<40?'bad':dm<65?'warn':'good'}"><i style="width:${dm}%"></i></div></div>
+  <div class="meter"><div class="row"><span>Competitor pressure</span><b>${comp}%</b></div><div class="bar ${comp>65?'bad':comp>45?'warn':''}"><i style="width:${comp}%"></i></div></div>
+  <div class="kv"><span>Energy price</span><b>$${S.energyPrice.toFixed(2)}/u</b></div>
+  <div class="kv"><span>Chip inventory</span><b>${S.chipInv}</b></div>
+  <div class="kv"><span>Waitlist</span><b>${Math.round(S.waitlist)}</b></div>
+  <div style="margin:14px 0 6px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">PRICE PER COMPUTE UNIT — $${S.price.toFixed(2)}</div>
+  <input class="slider" type="range" min="0.5" max="2.0" step="0.05" value="${S.price}" oninput="Game.setPrice(this.value)">
+  <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim)"><span>volume ◂</span><span>▸ margin</span></div>
+  <div style="margin:16px 0 8px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">CONTRACT OPPORTUNITIES</div>`;
+  if(!S.openContracts.length) html+=`<div class="center-msg" style="height:auto;padding:18px">No open offers. Build notability &amp; uptime to attract better contracts.</div>`;
+  S.openContracts.forEach((c,i)=>{
+    html+=`<div class="contract"><h4>${c.n} <span class="mono" style="color:var(--good)">$${c.rev}/day</span></h4>
+      <p>${c.d}</p><div class="tagrow">${c.tags.map(t=>`<span class="tag">${t}</span>`).join('')}
+      <span class="tag w">needs ${c.rel}% uptime</span><span class="tag">${c.len}d</span></div>
+      <div class="btnrow"><button class="btn" onclick="Game.signContract(${i})">Sign contract</button>
+      <button class="btn ghost" onclick="Game.declineContract(${i})">Pass</button></div></div>`;
+  });
+  if(S.contracts.length){
+    html+=`<div style="margin:14px 0 8px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">ACTIVE CONTRACTS (${S.contracts.length})</div>`;
+    S.contracts.forEach(c=>{ html+=`<div class="kv"><span>${c.n}</span><b>$${c.rev}/d · ${Math.max(0,Math.round(c.len))}d left</b></div>`; });
+  }
+  return html;
+}
+function panelSustain(){
+  let html=`
+  <div style="position:relative;border-radius:8px;overflow:hidden;margin-bottom:10px;height:64px;background:#050506;">
+    <div style="position:absolute;inset:0;background-image:url(assets/ui/sustainability.png);background-size:cover;background-position:center;opacity:.25;filter:grayscale(1) contrast(1.1)"></div>
+    <div style="position:relative;z-index:1;padding:10px 14px;background:linear-gradient(90deg,rgba(7,7,8,.85),transparent);height:100%;display:flex;flex-direction:column;justify-content:center">
+      <div style="font-size:10px;letter-spacing:2px;color:var(--silver)">ENVIRONMENTAL STEWARDSHIP</div>
+      <div style="font-size:22px;font-weight:700;color:var(--white);margin-top:2px">${Math.round(S.envScore)} <span style="font-size:11px;font-weight:400;color:var(--dim)">/ 100</span></div>
+    </div>
+  </div>
+  <div class="meter"><div class="row"><span>Environmental score</span><b>${Math.round(S.envScore)}</b></div><div class="bar ${S.envScore<30?'bad':S.envScore<45?'warn':'good'}"><i style="width:${clamp(S.envScore,0,100)}%"></i></div></div>
+  ${sparkline(S.history,'env','#7fae8e')}
+  <div class="meter"><div class="row"><span>Public trust</span><b>${Math.round(S.trust)}</b></div><div class="bar ${S.trust<30?'bad':S.trust<50?'warn':'good'}"><i style="width:${clamp(S.trust,0,100)}%"></i></div></div>
+  <div class="meter"><div class="row"><span>Transparency</span><b>${Math.round(S.transparency)}</b></div><div class="bar ${S.transparency<30?'warn':''}"><i style="width:${clamp(S.transparency,0,100)}%"></i></div></div>
+  <div class="kv"><span>Sustainability office</span><b>${S.sustainTeam} teams</b></div>
+  <div style="margin:15px 0 8px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">FUND ENVIRONMENTAL PROGRAMS</div>
+  <div style="font-size:10.5px;color:var(--dim);margin-bottom:10px;line-height:1.5">Each program affects env score, trust, notability, and regulator scrutiny differently. Giving is strategic — survival, not charity.</div>`;
+  NGOS.forEach(g=>{
+    const funded=S.ngos[g.id]||0;
+    html+=`<div class="contract"><h4>${g.n} <span class="mono cost">$${g.cost}</span></h4>
+      <p>${g.d}</p><div class="tagrow">
+        <span class="tag g">env +${g.env}</span><span class="tag">trust +${g.trust}</span>
+        <span class="tag w">notability +${g.note}</span><span class="tag">scrutiny ${g.scrut}</span>
+        ${funded?`<span class="tag g">funded ×${funded}</span>`:''}</div>
+      <button class="btn" ${S.cash>=g.cost?'':'disabled'} onclick="Game.fundNGO('${g.id}')">Donate $${g.cost}</button></div>`;
+  });
+  return html;
+}
+function panelUpgrades(){
+  const cats=["Infrastructure","Software","Governance","Brand"];
+  let html='';
+  cats.forEach(cat=>{
+    html+=`<div style="margin:6px 0 8px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">${cat.toUpperCase()}</div>`;
+    UPGRADES.filter(u=>u.cat===cat).forEach(u=>{
+      const owned=S.upgrades[u.id];
+      html+=`<div class="upg" style="${owned?'opacity:.6':''}"><h4>${u.n} ${owned?'<span class="tag g">installed</span>':`<span class="mono cost">$${u.cost}</span>`}</h4>
+        <p>${u.d}</p><div class="tagrow"><span class="tag">${u.tag}</span></div>
+        ${owned?'':`<button class="btn" ${S.cash>=u.cost?'':'disabled'} onclick="Game.buyUpgrade('${u.id}')">Research &amp; install</button>`}</div>`;
+    });
+  });
+  return html;
+}
+function panelRisk(){
+  const r=riskBreakdown();
+  const hurts=r.filter(x=>x.v>0.05).sort((a,b)=>b.v-a.v);
+  const helps=r.filter(x=>x.v<-0.05);
+  let html=`<div class="meter"><div class="row"><span>Shutdown danger</span><b>${Math.round(S.shutdownRisk)}%</b></div>
+    <div class="bar ${S.shutdownRisk>70?'bad':S.shutdownRisk>40?'warn':'good'}"><i style="width:${clamp(S.shutdownRisk,0,100)}%"></i></div></div>
+    ${sparkline(S.history,'risk','#c45b52')}
+    <div style="font-size:11.5px;color:var(--soft);margin:8px 0 14px;line-height:1.55">${riskNarrative()}</div>`;
+  html+=`<div style="font-size:10px;letter-spacing:1.5px;color:var(--bad);margin-bottom:6px">⚠️ WHAT'S HURTING YOU</div>`;
+  if(hurts.length) hurts.forEach(x=>{ html+=`<div class="kv"><span>${plainRisk(x.k)}</span><b style="color:var(--bad)">${x.v>1?'high':'rising'}</b></div>`; });
+  else html+=`<div style="font-size:11px;color:var(--good);padding:4px 0 8px">Nothing serious right now — keep it up.</div>`;
+  html+=`<div style="font-size:10px;letter-spacing:1.5px;color:var(--good);margin:14px 0 6px">✓ WHAT'S PROTECTING YOU</div>`;
+  if(helps.length) helps.forEach(x=>{ html+=`<div class="kv"><span>${plainRisk(x.k)}</span><b style="color:var(--good)">good</b></div>`; });
+  else html+=`<div style="font-size:11px;color:var(--silver);padding:4px 0 8px">Build trust, go green, and stay compliant for protection.</div>`;
+  html+=`<div style="margin:16px 0 6px;font-size:10px;letter-spacing:1.5px;color:var(--silver)">🎯 WAYS TO WIN — pick any one</div>
+    ${objectiveList()}`;
+  return html;
+}
+function plainRisk(k){ return ({
+  "Heat / thermal stress":"Servers too hot","Unpaid bills pressure":"Running low on cash",
+  "Environmental neglect":"Green score too low","Low public trust":"Public doesn't trust you",
+  "Ignored warnings":"Ignored too many warnings","Compliance mitigation":"Compliance team helping",
+  "Goodwill & notability":"Good reputation shielding you"})[k]||k; }
+function objectiveList(){
+  return WIN_PATHS.map(w=>{ const done=w.test(S); const prog=w.prog(S);
+    return `<div class="kv"><span>${done?'✓ ':''}${w.n}</span><b style="color:${done?'var(--good)':'var(--silver)'}">${prog}</b></div>`;
+  }).join('');
+}
+function riskNarrative(){
+  const r=S.shutdownRisk;
+  if(r>85)return"EMERGENCY COMPLIANCE REVIEW. A forced-shutdown order is imminent.";
+  if(r>70)return"Regulator inquiry open. Reduce heat, pay bills, raise environmental score now.";
+  if(r>45)return"Media attention rising. Watchdogs are circling. Address the worst pressure source.";
+  if(r>20)return"Internal concern. Scrutiny is manageable but watch your environmental score.";
+  return"Operations are stable. Maintain trust and uptime to keep regulators satisfied.";
+}
+
+/* ----- sparkline SVG chart ----- */
+function sparkline(data,key,color,w=240,h=44){
+  if(!data||data.length<2)return'<div style="height:'+h+'px"></div>';
+  const vals=data.map(d=>d[key]); const mn=Math.min(...vals),mx=Math.max(...vals);
+  const range=mx-mn||1; const pts=vals.map((v,i)=>
+    `${(i/(vals.length-1))*w},${h-((v-mn)/range)*(h-8)-4}`).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="width:100%;height:${h}px">
+    <path d="M0,${h-4} L${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+    <path d="M0,${h-4} L${pts} L${w},${h-4} Z" fill="${color}" opacity=".08"/>
+  </svg>`;
+}
+
+/* ----- feed ----- */
+function feed(msg,cls){
+  S.lastEvents=S.lastEvents||[];
+  const el=document.createElement('div');
+  el.className='ev '+(cls||'');
+  el.innerHTML=`<time>D${S.day}</time>${msg}`;
+  const f=$('feed'); f.appendChild(el);
+  while(f.children.length>40) f.removeChild(f.firstChild);
+}
+
+/* ============================================================
+   src/game/simulation.js — derived getters & tick
+   ============================================================ */
+function effectiveCompute(){ return Math.round(S.racks*CFG.rackCompute*S.chips*(S._orch||1)*(S._orchUp||1)); }
+function coolingLoad(){ // 0..1+, demand vs capacity
+  const demand=(S.racks*CFG.rackHeat*(S._heatMul||1))*(0.5+S.util);
+  return demand/(S.cooling*8); }
+function failChance(){ let c=0.004 + (S.heat>70?(S.heat-70)/600:0) + S.maintDebt/2500 + (100-S.rackHealth)/4000;
+  if(S.upgrades.predict) c*=0.6; return clamp(c,0,0.25); }
+function breachChance(){ let c=0.006 + (60-S.secPosture)/2500; if(S.security<2)c+=0.004;
+  if(S.upgrades.predict) c*=0.6; return clamp(c,0,0.2); }
+function auditChance(){ let c=0.003 + (50-S.envScore>0?(50-S.envScore)/1800:0) + S.scrutiny/2200 + (50-S.trust>0?(50-S.trust)/3000:0);
+  if(S.upgrades.audit)c*=0.5; if(S.upgrades.legal)c*=0.7; return clamp(c,0,0.25); }
+
+const WIN_PATHS=[
+  {n:"Global Frontier tier",test:s=>s.notability>=80,prog:s=>Math.round(s.notability)+"/80"},
+  {n:"Sustained profitability",test:s=>s.profitStreak>=60,prog:s=>Math.round(s.profitStreak)+"/60d"},
+  {n:"Trusted + green at scale",test:s=>s.trust>=75&&s.envScore>=70&&effectiveCompute()>=260,prog:s=>`${Math.round(s.trust)}T/${Math.round(s.envScore)}E`},
+  {n:"Landmark contract secured",test:s=>s.contracts.some(c=>c.tags&&c.tags.includes("LANDMARK")),prog:s=>s.contracts.some(c=>c.tags&&c.tags.includes("LANDMARK"))?"held":"none"},
+];
+
+function riskBreakdown(){
+  const b=[];
+  const heatP=S.heat>72?(S.heat-72)/12:-0.3;
+  b.push({k:"Heat / thermal stress",v:heatP});
+  const billsP=S.cash<30?1.4:-0.2; b.push({k:"Unpaid bills pressure",v:billsP});
+  const envP=S.envScore<40?(40-S.envScore)/22:-0.6; b.push({k:"Environmental neglect",v:envP});
+  const trustP=S.trust<45?(45-S.trust)/30:-0.4; b.push({k:"Low public trust",v:trustP});
+  const violP=S.ignoredWarnings*0.25; if(violP>0)b.push({k:"Ignored warnings",v:violP});
+  const compM=-(S.compliance/80)*(S.upgrades.legal?1.4:0.8); b.push({k:"Compliance mitigation",v:compM});
+  const goodM=-(S.envScore>55?0.5:0)-(S.notability>40?0.4:0); if(goodM<0)b.push({k:"Goodwill & notability",v:goodM});
+  return b;
+}
+
+function tick(){
+  if(S.paused||S.over) return;
+  S.tick++;
+  const dayFraction=1/CFG.ticksPerDay;
+
+  // ---- utilization eases toward target ----
+  S.util += (S.utilTarget - S.util)*0.15;
+
+  // ---- heat ----
+  const heatGain=(CFG.start.power*0.2 + Math.pow(S.util,2)*S.racks*CFG.rackHeat*(S._heatMul||1)/Math.max(1,S.chips)) ;
+  const coolEff=S.cooling*7;
+  S.heat += (heatGain - coolEff*0.12 - 1.2)*0.4;
+  S.heat=clamp(S.heat,8,120);
+
+  // ---- power / battery ----
+  const powerDraw=S.racks*CFG.rackPower*(0.4+S.util);
+  if(powerDraw>S.power){ S.battery-=0.6; if(S.battery<=0){ S.battery=0; S.reliability-=0.5; } }
+  else { S.battery=Math.min(100,S.battery+0.25); }
+
+  // ---- reliability drift ----
+  let relTarget=96 - (S.heat>70?(S.heat-70)*0.6:0) - S.maintDebt*0.4 - (S.staff<S.racks/4?6:0);
+  if(S._relFloor) relTarget=Math.max(relTarget,S._relFloor);
+  S.reliability += (relTarget-S.reliability)*0.05;
+  S.reliability=clamp(S.reliability,20,100);
+  S.maintDebt += S.util*0.05*S.racks/4;
+  S.rackHealth=clamp(S.rackHealth-0.05-(S.heat>75?0.1:0),0,100);
+  S.morale += ((S.staff>=S.racks/4?82:62)-S.morale)*0.02;
+
+  // ---- market revenue ----
+  const uptimeF=clamp(S.reliability/100,0,1);
+  const trustF=0.6+S.trust/250;
+  const contractRev=S.contracts.reduce((a,c)=>a+c.rev,0);
+  const spotRev=effectiveCompute()*S.util*S.price*0.045*S.demand*uptimeF*trustF;
+  const grossDay=(spotRev+contractRev);
+  // ---- costs ----
+  const payroll=(S.staff+S.security+S.sustainTeam)*CFG.payrollPerStaff;
+  const energy=S.racks*S.util*S.energyPrice*1.1*(S._energyDiscount||1);
+  const upkeep=S.racks*0.25;
+  const costDay=payroll+energy+upkeep;
+
+  S.revenue=grossDay; S.opCost=costDay; S.profit=grossDay-costDay;
+  S.cash += (grossDay-costDay)*dayFraction;
+  S.statRevenue += grossDay*dayFraction;
+  if(S.profit>0) S.profitStreak+=dayFraction; else S.profitStreak=Math.max(0,S.profitStreak-dayFraction*2);
+
+  // ---- environmental score ----
+  const emissionsPressure=(S.racks*S.util*0.05)/(S._energyDiscount?2:1)*(1/S.chips);
+  const envPassive=(S._envPassive||0)+(S.sustainTeam*0.04);
+  S.envScore += (envPassive - emissionsPressure*0.5)*0.6;
+  S.envScore=clamp(S.envScore,0,100);
+
+  // ---- trust ----
+  const transparencyBonus=S.transparency/600;
+  const incidentPenalty=0;
+  const trustDelta=(uptimeF-0.85)*0.5 + (S.envScore-50)/300 + transparencyBonus - S.scrutiny/800;
+  S.trust=clamp(S.trust+trustDelta,0,100);
+  S.scrutiny=clamp(S.scrutiny + (S.envScore<40?0.06:-0.05) + (S.trust<40?0.05:-0.04),0,100);
+
+  // ---- notability ----
+  let noteDelta=(uptimeF>0.93?0.012:0) + (S.envScore>60?0.01:0) - (S.notability>0?0.004:0);
+  S.notability=clamp(S.notability+noteDelta,0,100); S.peakNotability=Math.max(S.peakNotability,S.notability);
+  S.investor=clamp(S.investor + (S.profit>0?0.04:-0.06) + (S.notability>40?0.02:0),0,100);
+
+  // ---- shutdown risk ----
+  const rb=riskBreakdown().reduce((a,x)=>a+x.v,0);
+  S.shutdownRisk=clamp(S.shutdownRisk + rb*0.06,0,100);
+
+  // ---- market drift ----
+  S.demand=clamp(S.demand + rand(-0.02,0.02) + (S.price>1.3?-0.01:0.005) - S.competition*0.004,0.15,1);
+  S.competition=clamp(S.competition+rand(-0.015,0.018),0.1,0.95);
+  S.energyPrice=clamp(S.energyPrice+rand(-0.05,0.05),0.5,2.2);
+  S.waitlist=clamp(S.waitlist + (S.demand*effectiveCompute()*0.01 - S.util*S.racks),0,9999);
+
+  // ---- contracts countdown ----
+  S.contracts.forEach(c=>{ c.len-=dayFraction;
+    if(S.reliability<c.rel-4 && chance(0.02)){ feed(`Contract <b>${c.n}</b> at risk — uptime below SLA.`,"warn"); }
+  });
+  S.contracts=S.contracts.filter(c=>{
+    if(c.len<=0){ feed(`Contract <b>${c.n}</b> completed. Client satisfied.`,"good"); S.notability=clamp(S.notability+c.note*0.3,0,100); return false; }
+    if(S.reliability<c.rel-8 && chance(c.churnRisk*0.01)){ feed(`Client churned: <b>${c.n}</b> left over reliability.`,"bad"); S.trust=clamp(S.trust-3,0,100); return false; }
+    return true;
+  });
+
+  // ---- per-day rollups ----
+  if(S.tick % CFG.ticksPerDay===0){
+    S.day++;
+    S.history.push({day:S.day,env:Math.round(S.envScore),trust:Math.round(S.trust),risk:Math.round(S.shutdownRisk)});
+    if(S.history.length>80) S.history=S.history.slice(-80);
+    refreshContractOffers();
+    driftRivals();
+    // random incidents
+    maybeEvent();
+    // passive failure rolls
+    if(chance(failChance())) hardwareFailure();
+    if(chance(breachChance())) breachAttempt();
+    if(chance(auditChance())) regulatorAudit();
+    checkEnd();
+  }
+
+  // ---- loss checks (continuous) ----
+  if(S.cash< -40){ endGame('extractive', "INSOLVENT", "Cash collapsed below payroll and energy obligations. The facility went dark."); }
+  if(S.shutdownRisk>=100){ endGame('extractive',"FORCED SHUTDOWN","Regulators revoked your operating permit. The datacenter is seized."); }
+
+  // ---- scene + ui ----
+  updateSceneState();
+  if(S.tick%2===0) renderHUD();
+  if(S.tick%4===0){ renderOps(); renderPanel(); }
+  if(S.tick%CFG.ticksPerDay===0 && typeof UI!=='undefined') UI.refresh();
+  $('dayClock').textContent="DAY "+S.day;
+  $('statusObj').textContent=nextObjectiveHint();
+}
+
+function nextObjectiveHint(){
+  if(S.envScore<35) return "PRIORITY: environmental score critical — fund a program";
+  if(S.shutdownRisk>50) return "PRIORITY: reduce shutdown pressure";
+  if(S.cash<40) return "PRIORITY: stabilize cash";
+  if(S.heat>78) return "PRIORITY: cooling — heat dangerous";
+  const w=WIN_PATHS.find(w=>!w.test(S)); return "GOAL: "+(w?w.n:"sustain operations");
+}
+
+function updateSceneState(){
+  let st="NOMINAL", haze=0;
+  if(S.heat>78){st="THERMAL WARNING";haze=1;}
+  if(S.reliability<60){st="DEGRADED";}
+  if(S.battery<12){st="POWER STRESS";}
+  if(S.shutdownRisk>70){st="REGULATOR INQUIRY";haze=1;}
+  $('sceneState').textContent=st+" · "+effectiveCompute()+" CU";
+  $('haze').style.opacity=haze?0.8:0;
+  $('statusMain').textContent= S.paused?"PAUSED":(st==="NOMINAL"?"SYSTEMS NOMINAL":"⚠ "+st);
+  $('sceneName').textContent="HALL "+String(Math.ceil(S.racks/8)).padStart(2,'0');
+}
+
+/* ============================================================
+   src/game/events.js — contracts, incidents, decisions
+   ============================================================ */
+function refreshContractOffers(){
+  // populate based on notability; keep up to 3 offers
+  if(S.openContracts.length>=3) return;
+  if(!chance(0.55)) return;
+  const eligible=CONTRACT_POOL.filter(c=>!c.minNote||S.notability>=c.minNote);
+  const base=pick(eligible);
+  const rev=Math.round(rand(base.rev[0],base.rev[1])*(0.8+S.notability/120));
+  const len=Math.round(rand(base.len[0],base.len[1]));
+  S.openContracts.push({n:base.n,d:base.d,rev,len,rel:base.rel,trust:base.trust,note:base.note,churnRisk:base.churnRisk,tags:base.tags.slice()});
+  feed(`New contract offer: <b>${base.n}</b> ($${rev}/day).`,"");
+}
+
+// ---- advisor characters (FLUX portraits; graceful monogram fallback) ----
+const ADVISORS={
+  ops:      {img:"adv-ops",       name:"R. Okonkwo",     role:"Operations Chief"},
+  sustain:  {img:"adv-sustain",   name:"L. Vance",       role:"Head of Sustainability"},
+  security: {img:"adv-security",  name:"D. Kane",        role:"Security Lead"},
+  cfo:      {img:"adv-cfo",       name:"S. Marchetti",   role:"Chief Financial Officer"},
+  regulator:{img:"adv-regulator", name:"Compliance Office",role:"Regulator"},
+  activist: {img:"adv-activist",  name:"Coalition Rep",  role:"Public Advocate"},
+};
+// map each event to the advisor who briefs you
+const EVENT_WHO={ activist:"activist", heatwave:"ops", cyber:"security", chip:"cfo",
+  contractOffer:"cfo", award:"sustain", transformer:"ops", investor:"cfo" };
+
+// ---- incident events with decisions ----
+const EVENTS=[
+  {id:"activist",kic:"PUBLIC PRESSURE",t:"Activist campaign begins",
+   b:"A coalition is protesting your facility's emissions and water draw. Media is picking it up.",
+   when:s=>s.envScore<55||s.trust<55,
+   choices:[
+     {b:"Ignore it, save cash",p:"Protests escalate. Trust falls, scrutiny rises.",eff:{trust:-8,scrutiny:8,shutdownRisk:3}},
+     {b:"Publish a transparency report",p:"Moderate cost, modest goodwill.",cost:14,eff:{trust:5,transparency:6}},
+     {b:"Fund major restoration grant",p:"Expensive, but strong notability + trust.",cost:34,eff:{trust:10,notability:6,envScore:6,scrutiny:-6}},
+     {b:"Retrofit cooling + publish targets",p:"Costly, lasting benefit.",cost:48,eff:{envScore:10,trust:6,heat:-12,notability:3}},
+   ]},
+  {id:"heatwave",kic:"ENVIRONMENT",t:"Regional heat wave",
+   b:"Ambient temperatures spike. Cooling systems are straining and thermals are climbing fast.",
+   when:s=>true,
+   choices:[
+     {b:"Throttle utilization to 35%",p:"Protects hardware, cuts revenue briefly.",eff:{heat:-18,utilTarget:-0.2}},
+     {b:"Emergency cooling rental",p:"Costs cash, saves uptime.",cost:22,eff:{heat:-22,cooling:0.3}},
+     {b:"Push through at full load",p:"Risk failures for revenue.",eff:{heat:10,reliability:-6,shutdownRisk:2}},
+   ]},
+  {id:"cyber",kic:"SECURITY",t:"Cyber intrusion attempt",
+   b:"An advanced actor is probing your orchestration layer. Security posture will be tested.",
+   when:s=>true,
+   choices:[
+     {b:"Engage incident response team",p:"Costs cash, contains the breach.",cost:18,eff:{secPosture:8,shutdownRisk:-1}},
+     {b:"Lock systems, pause some compute",p:"Safe but revenue dips.",eff:{secPosture:5,utilTarget:-0.1}},
+     {b:"Downplay and continue",p:"Gamble. Possible breach + trust loss.",eff:{secPosture:-6,trust:-4,shutdownRisk:3}},
+   ]},
+  {id:"chip",kic:"MARKET",t:"Chip batch available below market",
+   b:"A supplier is offloading high-grade accelerators at a discount. Limited window.",
+   when:s=>s.cash>40,
+   choices:[
+     {b:"Buy the batch",p:"Stock up cheap; boosts inventory + efficiency.",cost:28,eff:{chipInv:10,chips:0.1}},
+     {b:"Buy big, speculate",p:"Heavy spend, betting on demand.",cost:55,eff:{chipInv:20,chips:0.15,notability:1}},
+     {b:"Pass",p:"Conserve cash.",eff:{}},
+   ]},
+  {id:"contractOffer",kic:"OPPORTUNITY",t:"Major enterprise approaches",
+   b:"A well-known enterprise wants a premium reserved-capacity deal — if your reliability holds.",
+   when:s=>s.reliability>78&&s.notability>14,
+   choices:[
+     {b:"Accept premium contract",p:"High recurring revenue, strict SLA.",eff:{_grantContract:"enterprise",notability:3,trust:2}},
+     {b:"Negotiate sustainability clause",p:"Slightly less pay, big trust + notability.",eff:{_grantContract:"enterprise",trust:6,notability:6,envScore:3}},
+     {b:"Decline — stay lean",p:"Avoid the obligation.",eff:{}},
+   ]},
+  {id:"award",kic:"RECOGNITION",t:"Sustainability award nomination",
+   b:"Your environmental investment has been noticed by an industry body.",
+   when:s=>s.envScore>60,
+   choices:[
+     {b:"Accept and publicize",p:"Notability + trust surge.",eff:{notability:8,trust:6,scrutiny:-4}},
+     {b:"Accept quietly",p:"Modest, humble gain.",eff:{notability:3,trust:3}},
+   ]},
+  {id:"transformer",kic:"INFRASTRUCTURE",t:"Transformer outage",
+   b:"A substation transformer has failed. You're running on backup power.",
+   when:s=>true,
+   choices:[
+     {b:"Tap battery reserve + repair",p:"Costs cash, restores power.",cost:20,eff:{battery:-15,power:0.2,reliability:3}},
+     {b:"Reduce load to ride it out",p:"Cut utilization, protect uptime.",eff:{utilTarget:-0.15,battery:-8}},
+     {b:"Ignore, hope it holds",p:"Risky — reliability and risk hit.",eff:{reliability:-10,shutdownRisk:4,battery:-20}},
+   ]},
+  {id:"investor",kic:"FINANCE",t:"Investor confidence window",
+   b:"Backers are impressed and offering a capital injection — with expectations attached.",
+   when:s=>s.investor>62&&s.notability>20,
+   choices:[
+     {b:"Take growth capital",p:"+Cash now, pressure to scale.",eff:{cash:60,scrutiny:4}},
+     {b:"Take green-tied capital",p:"+Cash, must keep env score up.",cost:0,eff:{cash:45,envScore:4,trust:3}},
+     {b:"Decline, stay independent",p:"Preserve autonomy + notability.",eff:{notability:3,investor:-4}},
+   ]},
+];
+
+function maybeEvent(){
+  if(S.eventCooldown>0){ S.eventCooldown--; return; }
+  if(!chance(0.5)) return;
+  const pool=EVENTS.filter(e=>e.when(S) && !(S.lastEvents.slice(-3).includes(e.id)));
+  if(!pool.length) return;
+  const e=pick(pool);
+  S.lastEvents.push(e.id); S.eventCooldown=rand(3,6)|0;
+  openEvent(e);
+}
+function setAvatar(adv){
+  const a=$('dlgAvatar');
+  if(adv){
+    $('dlgMono').textContent=adv.name[0];
+    $('dlgWho').innerHTML=`<b>${adv.name}</b> · ${adv.role}`;
+    const im=new Image();
+    im.onload=()=>{ a.style.backgroundImage=`url(assets/ui/${adv.img}.png)`; $('dlgMono').style.opacity=0; };
+    im.onerror=()=>{ a.style.backgroundImage='none'; $('dlgMono').style.opacity=1; };
+    im.src=`assets/ui/${adv.img}.png`;
+  } else { a.style.backgroundImage='none'; $('dlgMono').textContent='✦'; $('dlgMono').style.opacity=1; $('dlgWho').innerHTML=''; }
+}
+function openEvent(e){
+  S.paused=true; updateSceneState();
+  $('dlgBanner').classList.remove('show'); $('dlgAvatar').style.display='';
+  $('dlgKic').innerHTML=`<span class="dot w"></span> ${e.kic}`;
+  setAvatar(ADVISORS[EVENT_WHO[e.id]]);
+  $('dlgTitle').textContent=e.t; $('dlgBody').textContent=e.b;
+  $('dlgChoices').innerHTML=e.choices.map((c,i)=>{
+    const dis=c.cost&&S.cash<c.cost;
+    const effStr=effSummary(c);
+    return `<button class="choice" ${dis?'disabled style="opacity:.4"':''} onclick="Game.resolveEvent(${EVENTS.indexOf(e)},${i})">
+      <b>${c.b}</b> ${c.cost?`<span class="cost" style="float:right">−$${c.cost}</span>`:''}
+      <p>${c.p}</p><div class="eff">${effStr}</div></button>`;
+  }).join('');
+  $('scrim').classList.add('show'); Audio2.warn();
+}
+function effSummary(c){
+  const names={trust:"Trust",scrutiny:"Scrutiny",shutdownRisk:"Risk",transparency:"Transparency",notability:"Notability",
+    envScore:"Env",heat:"Heat",reliability:"Reliability",secPosture:"Security",utilTarget:"Util",battery:"Battery",
+    cash:"Cash",chipInv:"Chips",chips:"Efficiency",power:"Power",cooling:"Cooling",investor:"Investor"};
+  const parts=[];
+  for(const k in c.eff){ if(k.startsWith('_')){parts.push("grants contract");continue;}
+    const v=c.eff[k]; parts.push(`${names[k]||k} ${v>0?'+':''}${k==='utilTarget'?Math.round(v*100)+'%':v}`); }
+  return parts.join(' · ')||'no direct effect';
+}
+
+function applyEff(eff){
+  for(const k in eff){
+    const v=eff[k];
+    if(k==='_grantContract'){ grantNamedContract(v); continue; }
+    if(k==='utilTarget'){ S.utilTarget=clamp(S.utilTarget+v,0.1,1); continue; }
+    if(k in S && typeof S[k]==='number'){ S[k]=k==='cash'?S[k]+v:clamp(S[k]+v, (k==='heat'||k==='cash')?-999:0, (k==='chips')?2:(k==='power'||k==='cooling'||k==='chipInv'||k==='battery')?999:999); }
+  }
+  // clamp the social/0-100 ones
+  ['trust','envScore','notability','scrutiny','shutdownRisk','transparency','secPosture','reliability','morale','battery','investor'].forEach(k=>S[k]=clamp(S[k],0,100));
+}
+function grantNamedContract(type){
+  const base=CONTRACT_POOL.find(c=>c.n.toLowerCase().includes(type)) || CONTRACT_POOL[2];
+  S.contracts.push({n:base.n,rev:Math.round(rand(base.rev[0],base.rev[1])*1.1),len:Math.round(rand(base.len[0],base.len[1])),rel:base.rel,note:base.note,churnRisk:base.churnRisk,tags:base.tags.slice()});
+  feed(`Signed: <b>${base.n}</b>.`,"good");
+}
+
+// passive incidents (no modal)
+function hardwareFailure(){ const rows=Math.max(1,Math.round(S.racks*0.1));
+  S.reliability=clamp(S.reliability-rand(5,12),0,100); S.maintDebt+=rand(2,5); Scene.buildRacks();
+  feed(`<b>Hardware failure</b> — ${rows} rack(s) faulted. Reliability hit.`,"bad"); }
+function breachAttempt(){ if(S.secPosture>55){ feed(`Intrusion attempt <b>blocked</b> by security posture.`,"good"); return; }
+  S.trust=clamp(S.trust-rand(3,7),0,100); S.shutdownRisk=clamp(S.shutdownRisk+rand(2,5),0,100);
+  feed(`<b>Security breach</b> — data incident. Trust and standing damaged.`,"bad"); }
+function regulatorAudit(){ S.warnings++;
+  if(S.compliance>60||S.upgrades.legal){ feed(`Regulator audit <b>passed</b> — compliance held.`,"good"); S.scrutiny=clamp(S.scrutiny-3,0,100); return; }
+  S.shutdownRisk=clamp(S.shutdownRisk+rand(4,9),0,100); S.ignoredWarnings++;
+  feed(`<b>Regulatory audit failed</b> — findings issued. Shutdown risk up.`,"bad"); }
+
+/* ============================================================
+   endgame
+   ============================================================ */
+function checkEnd(){
+  for(const w of WIN_PATHS){ if(w.test(S)){
+    if(w.n.includes("Trusted")) return endGame('stewardship',"STEWARDSHIP LEGEND","You proved frontier compute can scale while materially reinvesting in environmental resilience. The highest legitimacy a compute operator can earn.");
+    if(w.n.includes("Global")) return endGame('trusted',"TRUSTED FRONTIER OPERATOR","You built a globally respected compute company with strong uptime and public legitimacy. Enduring success.");
+    if(w.n.includes("Landmark")) return endGame('trusted',"LANDMARK SECURED","You landed a civilization-scale contract without triggering shutdown. The industry takes notice.");
+    if(w.n.includes("profit")) return endGame('trusted',"PROVEN OPERATOR","Sustained profitability over a long horizon. A durable business.");
+  }}
+}
+function endGame(kind,title,body){
+  if(S.over)return; S.over=true; S.paused=true;
+  const summaries={
+    extractive:"EXTRACTIVE FAILURE",fragile:"FRAGILE OPERATOR",trusted:"TRUSTED OPERATOR",stewardship:"STEWARDSHIP LEGEND"
+  };
+  $('dlgKic').innerHTML=`<span class="dot ${kind==='extractive'?'b':''}"></span> RUN COMPLETE — ${summaries[kind]||''}`;
+  // full-width ending illustration; hide the small avatar
+  const endImg={extractive:'end-extractive',fragile:'end-fragile',trusted:'end-trusted',stewardship:'end-steward'}[kind]||'end-trusted';
+  bgFrom($('dlgBanner'),endImg); $('dlgBanner').classList.add('show'); $('dlgAvatar').style.display='none'; $('dlgWho').innerHTML='';
+  Audio2.setAmbient(false); kind==='extractive'?Audio2.alarm():Audio2.good();
+  $('dlgTitle').textContent=title;
+  $('dlgBody').innerHTML=body+`<br><br>
+    <span style="color:var(--silver);font-size:11px">
+    Days survived: <b style="color:#fff">${S.day}</b> · Lifetime revenue: <b style="color:#fff">$${fmt(S.statRevenue)}</b> ·
+    Peak notability: <b style="color:#fff">${Math.round(S.peakNotability)}</b> · Final env score: <b style="color:#fff">${Math.round(S.envScore)}</b></span>`;
+  $('dlgChoices').innerHTML=`<button class="choice" onclick="Game.quit()"><b>Return to menu</b><p>Start a new run with different strategy.</p></button>`;
+  $('scrim').classList.add('show');
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){} memSave=null;
+}
+
+/* ============================================================
+   audio (tiny WebAudio blips, restrained)
+   ============================================================ */
+const Audio2=(()=>{ let ac=null,on=true,amb=null,ambOn=false;
+  function ctx(){ if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){on=false;}} return ac; }
+  function blip(f,d,g,type){ if(!on)return; const a=ctx(); if(!a)return;
+    const o=a.createOscillator(),v=a.createGain(); o.type=type||'sine'; o.frequency.value=f;
+    v.gain.value=0; o.connect(v); v.connect(a.destination); const t=a.currentTime;
+    v.gain.linearRampToValueAtTime(g||0.04,t+0.01); v.gain.exponentialRampToValueAtTime(0.0001,t+(d||0.12));
+    o.start(t); o.stop(t+(d||0.12)+0.02); }
+  // continuous datacenter ambience: two detuned low drones + filtered noise hum
+  function startAmbient(){ if(ambOn||!on)return; const a=ctx(); if(!a)return; ambOn=true;
+    const master=a.createGain(); master.gain.value=0; master.connect(a.destination);
+    const o1=a.createOscillator(); o1.type='sine'; o1.frequency.value=55;
+    const o2=a.createOscillator(); o2.type='sine'; o2.frequency.value=55.6;
+    const og=a.createGain(); og.gain.value=0.05; o1.connect(og); o2.connect(og); og.connect(master);
+    // airy hum via filtered noise
+    const buf=a.createBuffer(1,a.sampleRate*2,a.sampleRate); const dch=buf.getChannelData(0);
+    for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*0.5;
+    const noise=a.createBufferSource(); noise.buffer=buf; noise.loop=true;
+    const bp=a.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=320; bp.Q.value=0.7;
+    const ng=a.createGain(); ng.gain.value=0.012; noise.connect(bp); bp.connect(ng); ng.connect(master);
+    o1.start(); o2.start(); noise.start();
+    master.gain.linearRampToValueAtTime(0.5,a.currentTime+2.5);
+    amb={master,nodes:[o1,o2,noise]}; }
+  function setAmbient(v){ if(amb) amb.master.gain.setTargetAtTime(v?0.5:0.0001,ctx().currentTime,0.4); }
+  return {click:()=>blip(420,0.06,0.025,'square'), good:()=>{blip(540,0.1,0.04);setTimeout(()=>blip(720,0.12,0.04),90);},
+    warn:()=>blip(180,0.25,0.05,'triangle'), buy:()=>blip(330,0.08,0.03,'sine'),
+    alarm:()=>{blip(160,0.4,0.06,'triangle');setTimeout(()=>blip(120,0.5,0.06,'triangle'),260);},
+    startAmbient, setAmbient, isOn:()=>ambOn}; })();
+
+/* ============================================================
+   src/main.js — Game controller / public API
+   ============================================================ */
+const Game={
+  loop:null,
+  newGame(){
+    const seedStr=$('seedInput').value.trim();
+    let seed=seedStr?[...seedStr].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7):(Math.random()*1e9|0);
+    _rng=mulberry32(seed);
+    S=freshState(seed);
+    S.title="S.T.L MMO";
+    initRivals();
+    $('brandName').textContent="S.T.L MMO";
+    // show intro briefing with founder portrait
+    bgFrom($('introBg'),'menu-hero');
+    const ip=$('introPortrait'); ip.style.backgroundImage=''; ip.querySelector('span').textContent='R';
+    const fim=new Image(); fim.onload=()=>{ip.style.backgroundImage='url(assets/ui/founder.png)';ip.querySelector('span').style.opacity=0;}; fim.src='assets/ui/founder.png';
+    $('menu').style.display='none'; $('intro').classList.add('show');
+  },
+  beginRun(){
+    $('intro').classList.remove('show'); $('app').style.display='grid';
+    $('feed').innerHTML='';
+    Scene.buildRacks();
+    feed("Facility powered on. Leased cluster online. Survive, scale, and stay legitimate.","good");
+    feed("TIP: environmental giving is not charity — it keeps regulators off your back.","warn");
+    Audio2.startAmbient(); $('btnSound').classList.add('on');
+    renderHUD(); renderOps(); renderPanel();
+    this.start();
+  },
+  toggleSound(){ if(!Audio2.isOn()){ Audio2.startAmbient(); $('btnSound').classList.add('on'); return; }
+    const now=$('btnSound').classList.toggle('on'); Audio2.setAmbient(now); },
+  start(){ clearInterval(this.loop); this.loop=setInterval(()=>{ for(let i=0;i<S.speed;i++) tick(); }, CFG.tickMs); },
+  togglePause(){ if(!S||S.over)return; S.paused=!S.paused; $('btnPause').textContent=S.paused?'▶':'⏸'; updateSceneState(); Audio2.click(); },
+  setSpeed(n){ if(!S)return; S.speed=n; $('spd1').classList.toggle('on',n===1); $('spd3').classList.toggle('on',n===3); Audio2.click(); },
+  setPrice(v){ S.price=+v; renderPanel(); },
+  doAction(id){ const a=OPS_ACTIONS.find(x=>x.id===id); const cost=a.cost(S);
+    if(S.cash<cost||!a.can(S))return; S.cash-=cost; a.run(S); Scene.buildRacks(); Audio2.buy(); renderHUD(); renderOps(); },
+  signContract(i){ const c=S.openContracts[i]; if(!c)return;
+    S.contracts.push(c); S.openContracts.splice(i,1); S.notability=clamp(S.notability+c.note*0.4,0,100);
+    feed(`Signed contract: <b>${c.n}</b> ($${c.rev}/day).`,"good"); Audio2.good(); renderPanel(); renderHUD(); },
+  declineContract(i){ S.openContracts.splice(i,1); renderPanel(); },
+  fundNGO(id){ const g=NGOS.find(x=>x.id===id); if(S.cash<g.cost)return;
+    S.cash-=g.cost; S.ngos[id]=(S.ngos[id]||0)+1;
+    S.envScore=clamp(S.envScore+g.env,0,100); S.trust=clamp(S.trust+g.trust,0,100);
+    S.notability=clamp(S.notability+g.note,0,100); S.scrutiny=clamp(S.scrutiny+g.scrut,0,100); S.shutdownRisk=clamp(S.shutdownRisk-1,0,100);
+    feed(`Funded <b>${g.n}</b>. Public trust and standing improved.`,"good"); Audio2.good(); renderHUD(); renderPanel(); },
+  buyUpgrade(id){ const u=UPGRADES.find(x=>x.id===id); if(S.cash<u.cost||S.upgrades[id])return;
+    S.cash-=u.cost; S.upgrades[id]=true; u.eff(S);
+    ['trust','envScore','notability','scrutiny','shutdownRisk','transparency','secPosture','reliability'].forEach(k=>S[k]=clamp(S[k],0,100));
+    feed(`Installed upgrade: <b>${u.n}</b>.`,"good"); Audio2.good(); renderHUD(); renderOps(); renderPanel(); },
+  resolveEvent(ei,ci){ const e=EVENTS[ei]; const c=e.choices[ci];
+    if(c.cost&&S.cash<c.cost)return; if(c.cost)S.cash-=c.cost;
+    applyEff(c.eff||{}); Scene.buildRacks();
+    feed(`<b>${e.t}</b> → ${c.b}.`, c.eff&&(c.eff.trust<0||c.eff.shutdownRisk>0)?"warn":"good");
+    $('scrim').classList.remove('show'); S.paused=false; Audio2.click(); renderHUD(); renderOps(); renderPanel(); },
+  saveGame(notify){ if(!S)return; const ok=trySave(S);
+    if(notify) feed(ok?"Run saved locally.":"Run saved in memory (storage blocked).",""); },
+  loadGame(){ const d=tryLoad(); if(!d)return;
+    _rng=mulberry32(d.seed||1); S=d; S.paused=false; S.over=false;
+    $('brandName').textContent=(S.title||'Datacenter Tycoon').toUpperCase().split(':')[0];
+    $('menu').style.display='none'; $('intro').classList.remove('show'); $('app').style.display='grid'; $('feed').innerHTML='';
+    feed("Saved run restored.","good"); Audio2.startAmbient(); $('btnSound').classList.add('on');
+    Scene.buildRacks(); renderHUD(); renderOps(); renderPanel(); this.start(); },
+  quit(){ clearInterval(this.loop); $('scrim').classList.remove('show'); $('dlgBanner').classList.remove('show');
+    Audio2.setAmbient(false); $('btnSound').classList.remove('on');
+    $('app').style.display='none'; $('intro').classList.remove('show'); $('menu').style.display='flex'; checkContinue(); },
+};
+
+/* tabs + menu wiring */
+document.getElementById('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('.tabbtn'); if(!b)return;
+  document.querySelectorAll('.tabbtn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); curTab=b.dataset.tab; renderPanel(); Audio2.click();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ UI.closeOverlay(); }
+  if(e.code==='Space'&&S&&!S.over&&!UI.isOpen()){e.preventDefault();Game.togglePause();}
+  if(e.key==='1')Game.setSpeed(1); if(e.key==='2'||e.key==='3')Game.setSpeed(3);
+});
+function checkContinue(){ const b=$('continueBtn'); if(b) b.classList.toggle('hidden',!hasSave()); }
+
+/* menu bg art (graceful) */
+(function initMenuArt(){
+  const im=new Image();
+  im.onload=()=>{ $('menuBg').style.backgroundImage=`url(assets/ui/menu-hero.png)`; };
+  im.onerror=()=>{ $('menuBg').style.background='radial-gradient(circle at 50% 40%,#1a1d22,#050506)'; };
+  im.src="assets/ui/menu-hero.png";
+})();
+
+/* ============================================================
+   src/ui/overlay.js — S.T.L Network hub + Guide
+   ============================================================ */
+function playerKey(){ if(!S)return 'datacenter-hall';
+  if(S.heat>80)return 'hall-hot'; if(S.envScore>=66&&S.trust>=55)return 'hall-green';
+  if(S.racks>=16)return 'hall-mega'; return 'datacenter-hall'; }
+
+const UI=(()=>{
+  let open=false, tab='board';
+  function show(t){ open=true; tab=t; bgFrom($('ovBg'),'menu-hero');
+    document.querySelectorAll('.ovTab').forEach(b=>b.classList.toggle('active',b.dataset.ov===t));
+    render(); $('overlay').classList.add('show'); if(typeof Audio2!=='undefined')Audio2.click(); }
+  function render(){ const b=$('ovBody');
+    if(tab==='board') b.innerHTML=board();
+    else if(tab==='atlas') b.innerHTML=atlas();
+    else if(tab==='council') b.innerHTML=council();
+    else b.innerHTML=guide(); }
+  function board(){
+    if(!S||!S.rivals) return `<div class="center-msg">Start a run to join the live operator network and climb the leaderboard.</div>`;
+    const rows=leaderboard();
+    return `<div style="font-size:12px;color:var(--silver);margin-bottom:14px">Live ranking of every frontier operator on the network. Out-build, out-green, and out-trust them to reach <b style="color:#fff">#1</b>.</div>`+
+    rows.map((r,i)=>{
+      const img=r.you?playerKey():r.img;
+      return `<div class="lbRow ${r.you?'you':''}">
+        <div class="lbRank">${i+1}<small>RANK</small></div>
+        <div class="lbThumb" style="background-image:url(assets/ui/${img}.png)"></div>
+        <div><div class="lbName">${r.name}${r.you?'<span class="badge">YOU</span>':''}</div>
+          <div class="lbDoing">${r.you?'Your focus: ':''}${r.doing}</div></div>
+        <div class="lbStats">
+          <div>COMPUTE<b>${fmt(r.compute)}</b></div>
+          <div>NOTE<b>${Math.round(r.note)}</b></div>
+          <div>TRUST<b>${Math.round(r.trust)}</b></div>
+          <div>GREEN<b>${Math.round(r.env)}</b></div>
+        </div></div>`;
+    }).join('');
+  }
+  function atlas(){
+    const live=playerKey();
+    const scenes=[
+      {k:'datacenter-hall',n:'Leased Hall',d:'Your starting cluster — small, fragile, cash-tight.'},
+      {k:'hall-mega',n:'Mega Hall',d:'Unlocks at 16+ racks. Industrial-scale compute.'},
+      {k:'hall-green',n:'Green Hall',d:'Appears when Green + Trust are both high. The clean path.'},
+      {k:'hall-hot',n:'Thermal Crisis',d:'Shows when Heat passes 80. Cool it down fast!'},
+    ];
+    const ends=[
+      {k:'end-steward',n:'Stewardship Legend',d:'Scale while reinvesting in the planet. The best ending.'},
+      {k:'end-trusted',n:'Trusted Frontier',d:'Globally respected, high uptime, strong legitimacy.'},
+      {k:'end-fragile',n:'Fragile Operator',d:'Survived but never grew. Acquired cheaply.'},
+      {k:'end-extractive',n:'Extractive Collapse',d:'Got rich, ignored the world, got shut down.'},
+    ];
+    return `<h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin-bottom:10px">YOUR FACILITY · scenes change live with your state</h3>
+      <div class="gallery">${scenes.map(s=>`<div class="gcard ${s.k===live&&S?'live':''}"><div class="gimg" style="background-image:url(assets/ui/${s.k}.png)"></div>
+        <div class="gcap"><h4>${s.n} ${s.k===live&&S?'<span class="liveTag">● LIVE</span>':''}</h4><p>${s.d}</p></div></div>`).join('')}</div>
+      <h3 style="font-size:13px;color:var(--white);letter-spacing:1px;margin:24px 0 10px">DESTINIES · how your story can end</h3>
+      <div class="gallery">${ends.map(s=>`<div class="gcard"><div class="gimg" style="background-image:url(assets/ui/${s.k}.png)"></div>
+        <div class="gcap"><h4>${s.n}</h4><p>${s.d}</p></div></div>`).join('')}</div>`;
+  }
+  function council(){
+    const order=['cfo','ops','sustain','security','regulator','activist'];
+    const blurb={cfo:'Money, contracts, chip deals and investors.',ops:'Heat, power, reliability and incidents.',
+      sustain:'Green score, donations and public trust.',security:'Breaches and cyber threats.',
+      regulator:'Audits and shutdown pressure.',activist:'Public campaigns and backlash.'};
+    return `<div style="font-size:12px;color:var(--silver);margin-bottom:14px">Your advisory council briefs you during events. Each watches one part of the business.</div>
+      <div class="council">${order.map(k=>{const a=ADVISORS[k];return `<div class="ccard">
+        <div class="cface" style="background-image:url(assets/ui/${a.img}.png)">${a.name[0]}</div>
+        <div><h4>${a.name}</h4><div class="crole">${a.role}</div><p>${blurb[k]}</p></div></div>`;}).join('')}</div>`;
+  }
+  function guide(){
+    return `<div class="guide">
+      <h3>🎯 The Goal</h3>
+      <p>You run an AI datacenter. Sell computing power for <b>money</b>, but keep the public happy by going <b>green</b> — or regulators shut you down. Climb the <b>S.T.L Network</b> leaderboard to <b>#1</b>.</p>
+      <div class="gbox"><b>S.T.L</b> = <span class="pilltag">Servers</span> <span class="pilltag">Trust</span> <span class="pilltag">Legitimacy</span> — the three things you balance.</div>
+      <h3>🕹️ How to Play</h3>
+      <ul>
+        <li>Use the <b>💰 Sell</b> tab to set your price and sign contracts for steady income.</li>
+        <li>Use the left <b>Operations</b> buttons to add racks (more compute = more money), cooling (stops overheating), power, and staff.</li>
+        <li>Use the <b>🌱 Green</b> tab to donate — this raises Trust and keeps regulators away. <b>Don't skip it.</b></li>
+        <li>Use <b>🔧 Upgrade</b> for permanent boosts.</li>
+        <li>Check <b>⚠️ Danger</b> to see what's threatening you and what to do about it.</li>
+      </ul>
+      <h3>📊 Your 6 Top Stats</h3>
+      <ul>
+        <li><b>Cash</b> — don't let it hit zero.</li>
+        <li><b>Compute</b> — how much you can sell. Add racks to grow it.</li>
+        <li><b>Trust</b> — the public's opinion. Raised by going green.</li>
+        <li><b>Green</b> — your environmental score. Low = trouble.</li>
+        <li><b>Fame</b> — your reputation. Unlocks bigger contracts.</li>
+        <li><b>Shutdown</b> — danger meter. At 100% you lose.</li>
+      </ul>
+      <h3>⚡ Quick Tips</h3>
+      <ul>
+        <li>If <b>Heat</b> is high → buy <b>cooling</b> or lower utilization.</li>
+        <li>If <b>Shutdown</b> climbs → donate (Green tab) and pass audits.</li>
+        <li>Only sign contracts you can keep — broken promises lose Trust.</li>
+        <li>Events pause the game — your advisor explains every choice.</li>
+      </ul>
+      <h3>🏁 Winning &amp; Losing</h3>
+      <p class="win"><b>WIN</b> by becoming a Global Frontier operator, staying profitable, going green at scale, or landing a landmark contract.</p>
+      <p class="lose"><b>LOSE</b> if Shutdown hits 100% or you run out of cash.</p>
+      <h3>⌨️ Controls</h3>
+      <p><b>Space</b> pause · <b>1</b> normal speed · <b>2</b> fast · <b>♪</b> sound · <b>🌐</b> network · <b>Esc</b> close.</p>
+      ${S?'<div style="text-align:center;margin-top:20px"><button class="start" onclick="UI.closeOverlay()">Back to my datacenter</button></div>':'<div style="text-align:center;margin-top:20px"><button class="start" onclick="UI.closeOverlay();Game.newGame()">▶ Start Playing</button></div>'}
+    </div>`;
+  }
+  return {
+    openNetwork:(t)=>show(t||'board'), openGuide:()=>show('guide'),
+    closeOverlay:()=>{ open=false; $('overlay').classList.remove('show'); },
+    isOpen:()=>open, refresh:()=>{ if(open&&(tab==='board'||tab==='atlas')) render(); }, _tab:()=>tab
+  };
+})();
+document.getElementById('ovTabs').addEventListener('click',e=>{ const b=e.target.closest('.ovTab'); if(!b)return;
+  UI.openNetwork(b.dataset.ov); });
+
+/* boot */
+Scene.init(); Scene.draw(); checkContinue();
+</script>
+</body>
+</html>
