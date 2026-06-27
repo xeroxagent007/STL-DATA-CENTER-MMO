@@ -7,7 +7,7 @@ const path = require('path');
 //   FAL_KEY=... HF_TOKENS=hf_a,hf_b node gen-art.js
 const FAL_KEY = process.env.FAL_KEY || "";
 const HF_TOKENS = (process.env.HF_TOKENS || "").split(",").map(s=>s.trim()).filter(Boolean);
-const OUT = path.join(__dirname, "assets", "ui");
+const OUT = path.join(__dirname, "..", "assets", "ui");
 fs.mkdirSync(OUT, { recursive: true });
 
 const STYLE = "monochrome black and white, cinematic, ultra high detail, dramatic volumetric lighting, deep soft shadows, fog haze, luxury command-center aesthetic, architectural, no text, no logos, grayscale only";

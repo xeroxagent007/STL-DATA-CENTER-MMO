@@ -1,7 +1,7 @@
 // Advisor character portraits + extra scene — grayscale, via fal FLUX. Lean batch.
 const fs=require('fs'),path=require('path');
 const FAL_KEY=process.env.FAL_KEY||""; // set FAL_KEY env var before running
-const OUT=path.join(__dirname,"assets","ui"); fs.mkdirSync(OUT,{recursive:true});
+const OUT=path.join(__dirname,"..","assets","ui"); fs.mkdirSync(OUT,{recursive:true});
 const S="monochrome black and white portrait, dramatic chiaroscuro rim lighting, head and shoulders, dark charcoal background, serious composed expression, cinematic, ultra detailed, grayscale only, no text, no logos";
 const JOBS=[
  {name:"adv-ops",       p:`a composed operations engineer in a dark technical jacket, faint datacenter rack bokeh behind, ${S}`},

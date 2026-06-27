@@ -46,14 +46,18 @@ The folder is a static site, ready as-is:
 - Cash collapses below payroll/energy
 
 ## Visuals & audio
-**17 cinematic grayscale images** in `assets/ui/`, all generated via **fal.ai FLUX**
-(HF FLUX fallback). Three generator scripts:
-- `gen-art.js` — menu hero, base datacenter hall, sustainability scene
-- `gen-characters.js` — 6 advisor portraits (shown in event modals)
-- `gen-visuals.js` — founder portrait, 3 state-driven hall variants, 4 ending illustrations
+**23 cinematic grayscale images** in `assets/ui/`, all generated via **fal.ai FLUX**
+(HF FLUX fallback). Generator scripts live in `tools/`:
+- `tools/gen-art.js` — menu hero, base datacenter hall, sustainability scene
+- `tools/gen-characters.js` — 6 advisor portraits (shown in event modals)
+- `tools/gen-visuals.js` — founder portrait, 3 state-driven hall variants, 4 ending illustrations
+- `tools/gen-rivals.js` — 6 rival datacenter "centers" for the leaderboard
 
-Re-run any with `node <file>.js` to regenerate. The game degrades gracefully (procedural
-canvas scene + monogram avatars) if images are missing.
+Set keys as env vars, then re-run any to regenerate:
+```
+FAL_KEY=your_fal_key HF_TOKENS=hf_a,hf_b node tools/gen-art.js
+```
+The game degrades gracefully (procedural canvas scene + monogram avatars) if images are missing.
 
 Highlights:
 - **Day-zero briefing** with your founder portrait and Operations Chief.

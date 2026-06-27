@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');
 const FAL_KEY=process.env.FAL_KEY||""; // set FAL_KEY + HF_TOKENS (comma-separated) env vars
 const HF=(process.env.HF_TOKENS||"").split(",").map(s=>s.trim()).filter(Boolean);
-const OUT=path.join(__dirname,"assets","ui"); fs.mkdirSync(OUT,{recursive:true});
+const OUT=path.join(__dirname,"..","assets","ui"); fs.mkdirSync(OUT,{recursive:true});
 const S="monochrome black and white, cinematic, ultra detailed, dramatic lighting, atmospheric haze, grayscale only, no text, no logos";
 const JOBS=[
  {name:"rival-aerial", p:`aerial view of a vast futuristic AI datacenter campus at night, cold geometric architecture, sprawling, ${S}`},
